@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Acesso · UMBEER Revenda Ambev</title>
+  <meta name="theme-color" content="#f3efe8">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="assets/logo-umbeer.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Roboto:wght@300;400;500;700&display=swap">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      fontFamily: { jost: ['Jost', 'Roboto', 'sans-serif'], sans: ['Roboto', 'Arial', 'sans-serif'] },
+      colors: { cafe: { 900: '#1b1713', 800: '#26201a' }, creme: { 50: '#faf6ee', 100: '#f3efe8', 200: '#ebe4d8', 300: '#d9cfbf' },
+                ouro: { DEFAULT: '#b08240', claro: '#d8b26a', escuro: '#7a5424' }, tinta: '#221c15' }
+    } } };
+  </script>
+  <style>
+    html, body { height: 100%; }
+    .sr-only-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    @keyframes giro { to { transform: rotate(360deg); } }
+    .giro { animation: giro .8s linear infinite; }
+    @media (prefers-reduced-motion: reduce) { .giro { animation-duration: 2s; } }
+  </style>
+</head>
+<body class="bg-creme-100 font-sans text-tinta antialiased">
+
+  <!-- Estado inicial: aparece enquanto o Firebase confirma se já existe sessão (evita piscar o formulário) -->
+  <div id="splash" class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-creme-100" role="status" aria-live="polite">
+    <img src="assets/logo-umbeer.png" alt="" class="h-20 w-auto opacity-90">
+    <svg class="giro h-6 w-6 text-ouro" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+    <span class="text-sm text-[#5f5446]">Verificando acesso…</span>
+  </div>
+
+  <main class="grid min-h-full lg:grid-cols-2">
+
+    <!-- Parte 1: identidade + Selo DPO -->
+    <section class="flex flex-col items-center justify-center gap-6 px-6 py-8 lg:px-12 lg:py-12" aria-label="UMBEER Revenda Ambev">
+      <img src="assets/logo-umbeer.png" alt="UMBEER Revenda Ambev" class="h-14 w-auto lg:h-20">
+      <img src="assets/selo-dpo-2026.jpg" alt="Selo Qualificada DPO 2026 · Operação DPO UMBEER 2026 · Revenda Ambev"
+           class="w-44 rounded-2xl border border-creme-300 shadow-xl shadow-[#7a5424]/20 sm:w-56 lg:w-80">
+      <p class="hidden text-xs tracking-wide text-[#7a6e5e] lg:block">União Miranda Beer · Revenda Ambev · São José da Tapera/AL</p>
+    </section>
+
+    <!-- Parte 2: formulário -->
+    <section class="flex items-center justify-center px-5 py-10 sm:px-10">
+      <div class="w-full max-w-md">
+
+        <div id="avisoConfig" class="mb-5 hidden rounded-lg border border-ouro-claro bg-creme-50 p-3 text-sm text-ouro-escuro" role="alert">
+          O login ainda não foi configurado. Preencha as credenciais em <code class="font-mono">firebase-config.js</code>.
+        </div>
+
+        <!-- Entrar -->
+        <form id="formEntrar" class="rounded-2xl border border-creme-200 bg-white p-6 shadow-sm sm:p-8" novalidate>
+          <h1 class="font-jost text-2xl font-semibold">Acesso ao portal</h1>
+          <p class="mt-1 text-sm text-[#5f5446]">Exclusivo para colaboradores autorizados.</p>
+
+          <div id="erro" class="mt-4 hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert"></div>
+
+          <label for="email" class="mt-5 block text-sm font-medium text-[#3a3229]">E-mail</label>
+          <input id="email" name="email" type="email" inputmode="email" autocomplete="username" required autocapitalize="none" spellcheck="false"
+                 class="mt-1 w-full rounded-lg border border-creme-300 bg-white px-3 py-2.5 text-base outline-none transition focus:border-ouro focus:ring-2 focus:ring-ouro/30" placeholder="nome@empresa.com.br">
+
+          <label for="senha" class="mt-4 block text-sm font-medium text-[#3a3229]">Senha</label>
+          <div class="relative mt-1">
+            <input id="senha" name="senha" type="password" autocomplete="current-password" required
+                   class="w-full rounded-lg border border-creme-300 bg-white py-2.5 pl-3 pr-11 text-base outline-none transition focus:border-ouro focus:ring-2 focus:ring-ouro/30">
+            <button id="verSenha" type="button" aria-label="Mostrar senha" aria-pressed="false"
+                    class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-[#7a6e5e] hover:text-ouro-escuro focus:outline-none focus-visible:ring-2 focus-visible:ring-ouro/40">
+              <svg id="icOlho" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg id="icOlhoRisco" viewBox="0 0 24 24" class="hidden h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+
+          <div class="mt-4 flex items-center justify-between gap-3">
+            <label class="flex cursor-pointer items-center gap-2 text-sm text-[#3a3229]">
+              <input id="manter" type="checkbox" class="h-4 w-4 rounded border-creme-300 accent-[#b08240]"> Manter conectado
+            </label>
+            <button id="irReset" type="button" class="text-sm font-medium text-ouro-escuro underline-offset-2 hover:underline focus:outline-none focus-visible:underline">Esqueci minha senha</button>
+          </div>
+
+          <button id="btnEntrar" type="submit"
+                  class="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-ouro px-4 py-3 text-base font-medium text-white shadow-sm transition hover:bg-ouro-escuro focus:outline-none focus-visible:ring-2 focus-visible:ring-ouro/50 disabled:cursor-not-allowed disabled:opacity-70">
+            <svg id="giroEntrar" class="giro hidden h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+            <span id="txtEntrar">Entrar</span>
+          </button>
+          <p class="mt-4 text-center text-xs text-[#7a6e5e]">Não há cadastro pelo site. Para obter acesso, peça ao administrador.</p>
+        </form>
+
+        <!-- Recuperar senha -->
+        <form id="formReset" class="hidden rounded-2xl border border-creme-200 bg-white p-6 shadow-sm sm:p-8" novalidate>
+          <h1 class="font-jost text-2xl font-semibold">Redefinir senha</h1>
+          <p class="mt-1 text-sm text-[#5f5446]">Informe o e-mail do seu acesso. Enviaremos um link para criar uma nova senha.</p>
+          <div id="erroReset" class="mt-4 hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert"></div>
+          <div id="okReset" class="mt-4 hidden rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800" role="status"></div>
+          <label for="emailReset" class="mt-5 block text-sm font-medium text-[#3a3229]">E-mail</label>
+          <input id="emailReset" type="email" inputmode="email" autocomplete="email" required autocapitalize="none" spellcheck="false"
+                 class="mt-1 w-full rounded-lg border border-creme-300 bg-white px-3 py-2.5 text-base outline-none transition focus:border-ouro focus:ring-2 focus:ring-ouro/30">
+          <button id="btnReset" type="submit"
+                  class="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-ouro px-4 py-3 text-base font-medium text-white shadow-sm transition hover:bg-ouro-escuro focus:outline-none focus-visible:ring-2 focus-visible:ring-ouro/50 disabled:cursor-not-allowed disabled:opacity-70">
+            <svg id="giroReset" class="giro hidden h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+            <span id="txtReset">Enviar link</span>
+          </button>
+          <button id="voltar" type="button" class="mt-3 w-full text-center text-sm font-medium text-ouro-escuro hover:underline">Voltar ao login</button>
+        </form>
+
+        <p class="mt-6 text-center text-xs text-[#7a6e5e] lg:hidden">União Miranda Beer · Revenda Ambev · São José da Tapera/AL</p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="login.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // Service worker do app: guarda os arquivos da página para abrir sem internet.
 // Rede primeiro (pega a versão nova quando houver internet), cache quando estiver offline.
 // Ao publicar uma versão nova, troque VERSAO para limpar o cache antigo.
-const VERSAO = 'umbeer-puxada-v110';
+const VERSAO = 'umbeer-puxada-v111';
 // Arquivos pesados da Roteirização (cerca de 550 KB): não são baixados a cada versão nova, só quando a página é aberta.
 // Ficam em um cache próprio, que não é apagado na troca de versão, para a Roteirização continuar abrindo sem internet.
 const PESADOS = 'umbeer-pesados';
@@ -10,6 +10,7 @@ const cacheDe = url => SOB_DEMANDA.some(f => url.pathname.endsWith('/' + f)) ? P
 const ARQUIVOS = [
   './', './index.html', './util.js', './styles.css', './app.js', './data.js', './produtos.js', './cora.js', './previsao.js',
   './xlsx.js', './cotas.js', './valor.js', './pavg.js', './pasta.js', './transito.js', './banco-horas.js', './inicio.js', './busca.js', './cad-dados.js', './cad-ligacao.js', './cad-produtos.js', './cad-gente.js', './cad-pontos.js', './cad-pagina.js', './cad-acesso.js', './cad-ponto.js', './cad-io.js', './frota.js', './frota-checklist.js', './frota-relatorio.js', './frota-relatorio-ui.js', './frota-docs.js', './frota-docs-ui.js', './frota-pcd.js', './mobile.js', './resize.js', './manifest.webmanifest',
+  './login.html', './login.js', './auth-guard.js', './acesso.js', './firebase.js', './firebase-config.js', './usuarios.html', './usuarios.js',
   './assets/logo-umbeer.png', './assets/selo-dpo-2026.jpg', './assets/icon-192.png', './assets/icon-512.png', './assets/apple-touch-icon.png'
 ];
 
@@ -37,7 +38,7 @@ self.addEventListener('activate', e => {
 });
 
 // Fontes do Google e CSS da Roteirização (CDN): guardados no primeiro uso para a página abrir com estilo offline
-const CDN = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
+const CDN = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'www.gstatic.com'];  // www.gstatic.com: SDK do Firebase (versão fixa), para abrir o portal offline com sessão ativa
 
 self.addEventListener('fetch', e => {
   const req = e.request;

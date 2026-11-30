@@ -39,7 +39,9 @@
   }
   // aberto = sem controle: nenhum administrador ativo cadastrado, ou ninguém escolhido neste navegador
   const aberto = () => !colaboradores().some(c => c.perfil === 'admin' && c.ativo !== false) || !eu();
-  const pode = tela => aberto() ? 'editar' : nivel(eu().perfil, eu().areaAcesso, tela);
+  // Com login (Firebase), o perfil vem da conta: master = tudo; demais = perfil e área definidos pelo Master. Sem login, vale o "quem sou eu" do navegador.
+  const login = () => root.UmbeerAuth && root.UmbeerAuth.perfil ? root.UmbeerAuth : null;
+  const pode = tela => { const l = login(); if (l) return l.perfil === 'master' ? 'editar' : nivel(l.perfil, l.area, tela); return aberto() ? 'editar' : nivel(eu().perfil, eu().areaAcesso, tela); };
   function escolher(id) {
     try { if (id) localStorage.setItem(CHAVE_EU, id); else localStorage.removeItem(CHAVE_EU); } catch (e) { root.Util && root.Util.falha('guardar quem é você', e); }
     aplicar();

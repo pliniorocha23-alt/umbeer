@@ -17,6 +17,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Roboto:wght@300;400;500;700&display=swap">
+  <!-- Login: a página fica oculta até o auth-guard.js confirmar a sessão (sem Firebase configurado, abre normal) -->
+  <style id="auth-pendente">html:not(.auth-ok) body{visibility:hidden}</style>
+  <script type="module" src="auth-guard.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
