@@ -106,5 +106,35 @@
   css.textContent = '.pasta-bloco{padding:10px 14px;border-bottom:1px solid var(--line,#e3ddd3);display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pasta-bloco p{flex-basis:100%;margin:0;font-size:12px;color:#6b6259}.pasta-bloco p.is-error{color:#b3261e}';
   document.head.appendChild(css);
 
-  root.Pasta = { ler, suportado, NOMES, classificar };
+  // ----- nuvem: relatórios enviados pelo programa do computador (tools/sincronizar.js) e guardados na Vercel -----
+  const CHAVE_NUVEM = 'umbeer_nuvem_enviado';   // "enviadoEm" de cada relatório já aplicado neste navegador
+  const aplicados = () => { try { return JSON.parse(localStorage.getItem(CHAVE_NUVEM) || '{}'); } catch (e) { return {}; } };
+  async function indiceNuvem() {
+    const r = await fetch('/api/dados', { credentials: 'same-origin', cache: 'no-store' });
+    if (r.status === 401) throw new Error('Sessão expirada. Entre de novo.');
+    if (!r.ok) throw new Error('A nuvem de relatórios ainda não está ligada neste endereço.');
+    return r.json();
+  }
+  // Há relatório novo? (só consulta o índice; não baixa nada)
+  async function nuvemMudou() {
+    try { const ind = await indiceNuvem(), ap = aplicados(); return Object.keys(ind).some(t => ind[t].enviadoEm !== ap[t]); } catch (e) { return false; }
+  }
+  // Mesmo formato de ler(): { pasta, escolhidos, ignorados, total } + iguais (já aplicados) e atualizadoEm.
+  async function lerNuvem(forcar) {
+    const ind = await indiceNuvem(), ap = aplicados(), escolhidos = {}, iguais = [];
+    const tipos = Object.keys(ind);
+    if (!tipos.length) throw new Error('Ainda não há relatórios na nuvem. Rode o programa de envio no computador.');
+    for (const t of tipos) {
+      if (!forcar && ap[t] === ind[t].enviadoEm) { iguais.push(t); continue; }
+      const r = await fetch('/api/dados?tipo=' + encodeURIComponent(t), { credentials: 'same-origin', cache: 'no-store' });
+      if (!r.ok) throw new Error('Falha ao baixar o relatório ' + (NOMES[t] || t) + '.');
+      const buf = await r.arrayBuffer();
+      escolhidos[t] = { file: new File([buf], ind[t].nome, { lastModified: ind[t].mtime }), caminho: ind[t].nome, enviadoEm: ind[t].enviadoEm };
+    }
+    const ult = Math.max(...tipos.map(t => Date.parse(ind[t].enviadoEm) || 0));
+    return { pasta: 'nuvem', escolhidos, ignorados: [], total: tipos.length, iguais, atualizadoEm: ult };
+  }
+  const marcarNuvem = r => { const ap = aplicados(); Object.keys(r.escolhidos).forEach(t => { if (r.escolhidos[t].enviadoEm) ap[t] = r.escolhidos[t].enviadoEm; }); try { localStorage.setItem(CHAVE_NUVEM, JSON.stringify(ap)); } catch (e) {} };
+
+  root.Pasta = { ler, suportado, NOMES, classificar, lerNuvem, nuvemMudou, marcarNuvem };
 })(window);

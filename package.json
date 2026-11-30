@@ -1,0 +1,6 @@
+{
+  "name": "umbeer-portal",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@vercel/blob": "^2.9.0", "@vercel/functions": "^3.12.0" }
+}
