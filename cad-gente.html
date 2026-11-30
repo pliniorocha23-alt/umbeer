@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>UMBEER · Cadastro de veículos e colaboradores</title>
+<style>body{margin:0;padding:16px;background:#faf6ee;font-family:Roboto,Arial,sans-serif}main{max-width:1100px;margin:0 auto}a{color:#7a5424;font-size:14px}
+nav button{font:inherit;padding:7px 14px;border:1px solid #b08240;background:#fff;color:#7a5424;border-radius:6px;cursor:pointer;margin:10px 6px 10px 0}nav button.on{background:#b08240;color:#fff}</style>
+</head>
+<body>
+<main><a href="./">‹ Voltar ao portal</a>
+<nav><button data-t="veiculos" class="on">Veículos</button><button data-t="colaboradores">Colaboradores</button></nav>
+<div id="cad-gente"></div></main>
+<script src="util.js"></script>
+<script src="cad-gente.js"></script>
+<script>
+const el = document.getElementById('cad-gente');
+function abrir(t){ document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); CadGente.montar(el, t); }
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => abrir(b.dataset.t));
+abrir('veiculos');
+</script>
+</body>
+</html>

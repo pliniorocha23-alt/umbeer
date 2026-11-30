@@ -1,0 +1,688 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>UMBEER · Marcação de Pedido</title>
+  <!-- App instalável (PWA): Android e iPhone -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1b1713">
+  <link rel="icon" href="assets/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="UMBEER Puxada">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Roboto:wght@300;400;500;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="layout" id="layout">
+
+    <!-- Menu lateral -->
+    <aside class="sidebar" id="sidebar">
+      <button class="sidebar__collapse" id="btnCollapse" type="button" aria-label="Recolher menu">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M11.5 6 5.5 12l6 6M18.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+
+      <nav class="menu">
+        <a class="nav-item nav-item--top nav-item--active" href="#inicio" data-pagina="inicio" aria-current="page">
+          <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg><span class="nav-item__text"><b>Início portal</b></span>
+        </a>
+
+        <!-- Setores da revenda. Logística > Armazém > Puxada é o que já existe; os demais ganham subáreas depois -->
+        <button class="nav-item menu__toggle menu__item--open nav-item--top" type="button" data-area="setores" aria-expanded="true" aria-controls="menu-setores">
+          <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1m4 0h1M9 11h1m4 0h1M9 15h1m4 0h1M10 21v-3h4v3"/></svg><span class="nav-item__text"><b>Setores</b></span><svg class="nav-item__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="nav-group" id="menu-setores">
+          <button class="nav-item menu__toggle menu__item--open nav-item--trail" type="button" data-area="logistica" aria-expanded="true" aria-controls="menu-logistica">
+            <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2zm12 4h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="nav-item__text"><b>Logística</b><small>Central de armazém e distribuição</small></span><svg class="nav-item__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="nav-group" id="menu-logistica">
+            <button class="nav-item menu__toggle menu__item--open nav-item--trail" type="button" data-area="armazem" aria-expanded="true" aria-controls="menu-armazem">
+              <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-8h10v8M7 17h10"/></svg><span class="nav-item__text"><b>Armazém</b><small>Central de armazém e estoque</small></span><svg class="nav-item__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="nav-group" id="menu-armazem">
+              <a class="nav-item nav-item--leaf" href="#controle-estoque" data-pagina="controle-estoque">
+                <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/><path d="m17 16 2 2 3-4"/></svg><span class="nav-item__text"><b>Controle de Estoque</b></span>
+              </a>
+              <button class="nav-item menu__toggle menu__item--open nav-item--trail" type="button" data-area="puxada" aria-expanded="true" aria-controls="menu-puxada">
+                <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 8-4 8 4v8l-8 4-8-4zm0 0 8 4 8-4m-8 4v8"/></svg><span class="nav-item__text"><b>Puxada</b></span><svg class="nav-item__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div class="nav-group" id="menu-puxada">
+                <a class="nav-item nav-item--leaf" href="#puxada" data-pagina="puxada">
+                  <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zm0 7h6m-6 4h4"/></svg><span class="nav-item__text"><b>Gestão de Puxada</b></span>
+                </a>
+              </div>
+            </div>
+            <button class="nav-item menu__toggle menu__item--open" type="button" data-area="entrega" aria-expanded="true" aria-controls="menu-entrega">
+              <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg><span class="nav-item__text"><b>Entrega</b><small>Central de entregas e rotas</small></span><svg class="nav-item__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="nav-group" id="menu-entrega">
+              <a class="nav-item nav-item--leaf" href="#escala" data-pagina="escala">
+                <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2"/></svg><span class="nav-item__text"><b>Escala</b></span>
+              </a>
+              <a class="nav-item nav-item--leaf" href="#roteirizacao" data-pagina="roteirizacao">
+                <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/></svg><span class="nav-item__text"><b>Roteirização</b></span>
+              </a>
+            </div>
+            <button class="nav-item menu__toggle menu__item--open" type="button" data-area="frota" aria-expanded="true" aria-controls="menu-frota">
+              <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2zm12 4h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="nav-item__text"><b>Frota</b><small>Central de veículos e manutenção</small></span><svg class="nav-item__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="nav-group" id="menu-frota">
+              <a class="nav-item nav-item--leaf" href="#frota-veiculos" data-pagina="frota-veiculos">
+                <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15V9l2-4h10l2 4h3v6h-2M3 15h14"/><circle cx="7" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg><span class="nav-item__text"><b>Veículos</b></span>
+              </a>
+              <a class="nav-item nav-item--leaf" href="#frota-checklist" data-pagina="frota-checklist">
+                <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="m8.5 11 2 2 4-4M9 17h6"/></svg><span class="nav-item__text"><b>Checklist</b></span>
+              </a>
+              <a class="nav-item nav-item--soon" aria-disabled="true" title="Em construção (em breve)">
+                <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2-2z"/></svg><span class="nav-item__text"><b>Manutenção</b></span><span class="nav-item__tag">em breve</span>
+              </a>
+              <a class="nav-item nav-item--leaf" href="#frota-docs" data-pagina="frota-docs">
+                <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6"/></svg><span class="nav-item__text"><b>Documentos</b></span>
+              </a>
+            </div>
+            <a class="nav-item nav-item--leaf" href="#workstation" data-pagina="workstation">
+              <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg><span class="nav-item__text"><b>Workstation Logística</b><small>Escalas, metas e remuneração</small></span>
+            </a>
+          </div>
+          <button class="nav-item menu__toggle menu__item--open" type="button" data-area="gente" aria-expanded="true" aria-controls="menu-gente">
+            <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3 3 0 0 1 0 6m2 3c2 .6 3 2.6 3 6"/></svg><span class="nav-item__text"><b>Gente</b><small>Central de pessoas e RH</small></span><svg class="nav-item__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="nav-group" id="menu-gente">
+            <a class="nav-item nav-item--leaf" href="#banco-horas" data-pagina="banco-horas">
+              <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg><span class="nav-item__text"><b>Banco de Horas</b></span>
+            </a>
+          </div>
+          <a class="nav-item nav-item--soon" aria-disabled="true" title="Subáreas em construção (em breve)">
+            <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="nav-item__text"><b>Vendas</b><small>Central comercial e vendas</small></span><span class="nav-item__tag">em breve</span>
+          </a>
+          <a class="nav-item nav-item--soon" aria-disabled="true" title="Subáreas em construção (em breve)">
+            <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m4.5-13.5C16 6 14.5 5 12 5 9 5 7.5 6.5 7.5 8.3c0 4.2 9 2.2 9 6.4 0 1.8-1.7 3.3-4.5 3.3-2.7 0-4.3-1.1-4.8-2.7"/></svg><span class="nav-item__text"><b>Financeiro</b><small>Central financeira e contábil</small></span><span class="nav-item__tag">em breve</span>
+          </a>
+        </div>
+
+        <!-- Módulos gerais, fora dos setores -->
+        <a class="nav-item nav-item--top nav-item--soon" aria-disabled="true" title="Em construção (em breve)">
+          <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></svg><span class="nav-item__text"><b>Agenda</b></span><span class="nav-item__tag">em breve</span>
+        </a>
+        <a class="nav-item nav-item--top nav-item--soon" aria-disabled="true" title="Em construção (em breve)">
+          <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></svg><span class="nav-item__text"><b>Tarefas</b></span><span class="nav-item__tag">em breve</span>
+        </a>
+        <a class="nav-item nav-item--top" href="#cadastro" data-pagina="cadastro">
+          <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg><span class="nav-item__text"><b>Cadastro</b></span>
+        </a>
+      </nav>
+    </aside>
+    <div class="backdrop" id="backdrop"></div>
+
+    <!-- Área principal -->
+    <div class="main">
+      <header class="topbar">
+        <button class="topbar__menu" id="btnMenu" type="button" aria-label="Abrir menu">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <a class="logo" href="#">
+          <img class="logo__img" src="assets/logo-umbeer.png" alt="UMBEER Revenda Ambev">
+        </a>
+        <span class="topbar__tag">União Miranda Beer</span>
+        <div class="busca-geral" role="search">
+          <input id="buscaGeral" type="search" placeholder="Buscar tela ou produto" aria-label="Buscar tela ou produto" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="buscaGeralLista" title="Atalho: /">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <ul class="busca-geral__lista" id="buscaGeralLista" role="listbox" hidden></ul>
+        </div>
+      </header>
+
+      <div class="subheader">
+        <!-- Caminho da página: montado pelo app.js a partir do item ativo do menu -->
+        <nav class="breadcrumb" id="breadcrumb" aria-label="Navegação">
+          <a href="#">Início</a>
+          <span class="breadcrumb__sep">/</span>
+          <span>Logística</span>
+          <span class="breadcrumb__sep">/</span>
+          <span>Armazém</span>
+          <span class="breadcrumb__sep">/</span>
+          <span>Puxada</span>
+          <span class="breadcrumb__sep">/</span>
+          <span class="breadcrumb__current">Gestão de Puxada</span>
+        </nav>
+        <h1 class="page-title">102837 · <b>Umbeer</b> / São José da Tapera (AL)</h1>
+      </div>
+
+      <main class="content">
+        <!-- Páginas do portal (o menu troca entre elas pelo endereço: #puxada, #roteirizacao) -->
+        <!-- Início: painel do dia (montado por inicio.js) -->
+        <section class="card" id="pagina-inicio" data-pagina="inicio">
+          <div id="inicioConteudo"></div>
+        </section>
+
+        <section class="card" id="pagina-puxada" data-pagina="puxada" hidden>
+
+          <!-- Abas -->
+          <div class="steps" id="steps" role="tablist" aria-label="Módulos">
+            <button type="button" class="steps__item steps__item--active" role="tab" id="tab-estoque" aria-controls="panel-estoque" aria-selected="true"><span class="steps__num">1</span>Estoque</button>
+            <button type="button" class="steps__item" role="tab" id="tab-cotas" aria-controls="panel-cotas" aria-selected="false" tabindex="-1"><span class="steps__num">2</span>Sugestão Cotas</button>
+            <button type="button" class="steps__item" role="tab" id="tab-transito" aria-controls="panel-transito" aria-selected="false" tabindex="-1"><span class="steps__num">3</span>Pedidos em Trânsito</button>
+            <button type="button" class="steps__item" role="tab" id="tab-valor" aria-controls="panel-valor" aria-selected="false" tabindex="-1"><span class="steps__num">4</span>Valor Estoque</button>
+          </div>
+
+          <!-- Aba 1: Estoque -->
+          <div class="tab-panel" id="panel-estoque" role="tabpanel" aria-labelledby="tab-estoque">
+          <!-- Barra de filtros -->
+          <div class="toolbar">
+            <div class="toolbar__left">
+              <label for="pullDate" class="toolbar__label">Data da puxada:</label>
+              <div class="select select--date">
+                <select id="pullDate">
+                </select>
+              </div>
+              <label for="objetivoPadrao" class="toolbar__label toolbar__label--gap">Objetivo padrão:</label>
+              <div class="days-input">
+                <input id="objetivoPadrao" type="number" min="1" max="60" step="1" value="8" title="Dias de estoque usados nos produtos sem objetivo definido no Atlas">
+                <span>dias</span>
+              </div>
+              <label for="baseDemanda" class="toolbar__label toolbar__label--gap">Demanda:</label>
+              <select id="baseDemanda" class="cell-select" title="Base do giro diário usado na sugestão: histórico de pedidos do CORA, volume vendido no 05.12 (3 últimos meses fechados) ou a média dos dois">
+                <option value="media">Média CORA + 05.12</option>
+                <option value="cora">Só CORA</option>
+                <option value="tri">Só 05.12</option>
+              </select>
+              <label for="curvaCriterio" class="toolbar__label toolbar__label--gap">Curva ABC por:</label>
+              <select id="curvaCriterio" class="cell-select" title="A = até 70% do total vendido, B = até 90%, C = o restante">
+                <option value="tri">Volume HL 3 meses (05.12)</option>
+                <option value="hl">Volume HL vendido (CORA)</option>
+                <option value="faturamento">Faturamento</option>
+              </select>
+              <span class="toolbar__grp">
+              <label for="transitoAtlas" class="toolbar__label toolbar__label--gap">Em trânsito:</label>
+              <select id="transitoAtlas" class="cell-select" title="Quais pedidos da Listagem de Pedidos Atlas entram no Em trânsito. O que for digitado na tabela vale no lugar do Atlas.">
+                <option value="transito">Atlas: puxados antes de hoje</option>
+                <option value="hoje">Atlas: até a puxada de hoje</option>
+                <option value="todos">Atlas: todos os marcados (até D+2)</option>
+                <option value="nao">Só o digitado</option>
+              </select>
+              </span>
+            </div>
+            <div class="toolbar__right">
+              <div class="search">
+                <input id="search" type="text" placeholder="Pesquise por código ou nome do produto">
+                <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </div>
+              <div class="select select--columns">
+                <button id="columns" class="select__btn" type="button" aria-haspopup="dialog" title="Escolha quais colunas aparecem na tabela">Alterar colunas</button>
+              </div>
+              <button class="btn btn--outline btn--filters" id="btnFilters" type="button" title="Limpar a busca e todos os filtros das colunas">Filtros</button>
+              <div class="upload">
+                <button class="btn btn--outline btn--icon" id="btnUpload" type="button" aria-label="Enviar arquivos do CORA" aria-haspopup="dialog" aria-expanded="false" aria-controls="uploadPopover">
+                  <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 4v10m-4-4 4 4 4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+
+                <!-- Balão de upload -->
+                <div class="popover" id="uploadPopover" role="dialog" aria-labelledby="uploadTitle" hidden>
+                  <div class="popover__head">
+                    <strong id="uploadTitle">Arquivos para upload</strong>
+                    <button class="popover__close" id="btnUploadClose" type="button" aria-label="Fechar">×</button>
+                  </div>
+
+                  <div class="pasta-bloco">
+                    <button class="btn btn--primary btn--small" id="btnPasta" type="button" title="Lê a pasta de relatórios, reconhece cada arquivo pelo cabeçalho e atualiza as bases">Atualizar da pasta</button>
+                    <button class="btn btn--outline btn--small" id="btnPastaTrocar" type="button">Trocar pasta</button>
+                    <p id="pastaInfo" aria-live="polite">Escolha a pasta (ex.: a do OneDrive) e o portal reconhece os relatórios sozinho. Chrome ou Edge.</p>
+                  </div>
+                  <ul class="upload-list">
+                    <li class="upload-item" data-file="grade">
+                      <div class="upload-item__info">
+                        <span class="upload-item__name">Grade Cora</span>
+                        <span class="upload-item__file" id="gradeFileName">Nenhum arquivo selecionado</span>
+                        <span class="upload-item__last" id="gradeLast">Último upload: nunca enviado</span>
+                      </div>
+                      <label class="btn btn--outline btn--small" for="gradeFile">Selecionar</label>
+                      <input class="sr-only" id="gradeFile" type="file" accept=".csv,.txt,.xlsx,.xls">
+                    </li>
+                    <li class="upload-item" data-file="pedidos">
+                      <div class="upload-item__info">
+                        <span class="upload-item__name">Consulta Pedidos Cora</span>
+                        <span class="upload-item__file" id="pedidosFileName">Nenhum arquivo selecionado</span>
+                        <span class="upload-item__last" id="pedidosLast">Último upload: nunca enviado</span>
+                      </div>
+                      <label class="btn btn--outline btn--small" for="pedidosFile">Selecionar</label>
+                      <input class="sr-only" id="pedidosFile" type="file" accept=".csv,.txt,.xlsx,.xls">
+                    </li>
+                    <li class="upload-item" data-file="malha">
+                      <div class="upload-item__info">
+                        <span class="upload-item__name">Relatório de Malha</span>
+                        <span class="upload-item__file" id="malhaFileName">Nenhum arquivo selecionado</span>
+                        <span class="upload-item__last" id="malhaLast">Último upload: nunca enviado</span>
+                      </div>
+                      <label class="btn btn--outline btn--small" for="malhaFile">Selecionar</label>
+                      <input class="sr-only" id="malhaFile" type="file" accept=".csv,.txt">
+                    </li>
+                    <li class="upload-item" data-file="corte">
+                      <div class="upload-item__info">
+                        <span class="upload-item__name">Corte O9</span>
+                        <span class="upload-item__file" id="corteFileName">Nenhum arquivo selecionado</span>
+                        <span class="upload-item__last" id="corteLast">Último upload: nunca enviado</span>
+                      </div>
+                      <label class="btn btn--outline btn--small" for="corteFile">Selecionar</label>
+                      <input class="sr-only" id="corteFile" type="file" accept=".xlsx">
+                    </li>
+                    <li class="upload-item" data-file="custo">
+                      <div class="upload-item__info">
+                        <span class="upload-item__name">Custo Médio Pontual</span>
+                        <span class="upload-item__file" id="custoFileName">Nenhum arquivo selecionado</span>
+                        <span class="upload-item__last" id="custoLast">Último upload: nunca enviado</span>
+                      </div>
+                      <label class="btn btn--outline btn--small" for="custoFile">Selecionar</label>
+                      <input class="sr-only" id="custoFile" type="file" accept=".xlsm,.xlsx">
+                    </li>
+                    <li class="upload-item" data-file="compras">
+                      <div class="upload-item__info">
+                        <span class="upload-item__name">03.02.37 MKT (compras)</span>
+                        <span class="upload-item__file" id="comprasFileName">Nenhum arquivo selecionado</span>
+                        <span class="upload-item__last" id="comprasLast">Último upload: nunca enviado</span>
+                      </div>
+                      <label class="btn btn--outline btn--small" for="comprasFile">Selecionar</label>
+                      <input class="sr-only" id="comprasFile" type="file" accept=".xlsx">
+                    </li>
+                    <li class="upload-item" data-file="tri">
+                      <div class="upload-item__info">
+                        <span class="upload-item__name">05.12 TRI (volume HL por mês)</span>
+                        <span class="upload-item__file" id="triFileName">Nenhum arquivo selecionado</span>
+                        <span class="upload-item__last" id="triLast">Último upload: nunca enviado</span>
+                      </div>
+                      <label class="btn btn--outline btn--small" for="triFile">Selecionar</label>
+                      <input class="sr-only" id="triFile" type="file" accept=".csv">
+                    </li>
+                    <li class="upload-item" data-file="atlas">
+                      <div class="upload-item__info">
+                        <span class="upload-item__name">Listagem de Pedidos Atlas (D-1 a D+2)</span>
+                        <span class="upload-item__file" id="atlasFileName">Nenhum arquivo selecionado</span>
+                        <span class="upload-item__last" id="atlasLast">Último upload: nunca enviado</span>
+                      </div>
+                      <label class="btn btn--outline btn--small" for="atlasFile">Selecionar</label>
+                      <input class="sr-only" id="atlasFile" type="file" accept=".csv">
+                    </li>
+                    <li class="upload-item" data-file="inv">
+                      <div class="upload-item__info">
+                        <span class="upload-item__name">Inventário 02.05.02 (ativos de giro)</span>
+                        <span class="upload-item__file" id="invFileName">Nenhum arquivo selecionado</span>
+                        <span class="upload-item__last" id="invLast">Último upload: nunca enviado</span>
+                      </div>
+                      <label class="btn btn--outline btn--small" for="invFile">Selecionar</label>
+                      <input class="sr-only" id="invFile" type="file" accept=".csv">
+                    </li>
+                  </ul>
+
+                  <div class="popover__foot">
+                    <span class="popover__status" id="uploadStatus" aria-live="polite"></span>
+                    <button class="btn btn--primary btn--small" id="btnUploadSend" type="button" disabled>Enviar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabela -->
+          <p class="data-info" id="dataInfo" aria-live="polite"></p>
+          <div class="mobile-only mobile-filter"><select id="estoqueFiltroColuna" class="cell-select" aria-label="Filtrar por coluna"></select></div>
+          <div class="table-wrap">
+            <table class="grid">
+              <colgroup id="cols"></colgroup>
+              <thead><tr id="head"></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+
+          <!-- Rodapé -->
+          <footer class="card__footer">
+            <div class="updated">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 3 2 6M19 3l3 3" stroke="#111" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="13" r="8" fill="#111"/><path d="M12 9v4l2.5 2" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
+              <div>
+                <strong>Dados atualizados em:</strong>
+                <span>26/10/2026, 05:02 (Horário de Brasília)</span>
+              </div>
+            </div>
+            <button class="btn btn--primary" id="btnNext" type="button" disabled>Próximo</button>
+          </footer>
+          </div>
+
+          <!-- Abas 2 a 4: próximos módulos -->
+          <div class="tab-panel" id="panel-cotas" role="tabpanel" aria-labelledby="tab-cotas" hidden>
+            <div class="toolbar">
+              <div class="toolbar__left">
+                <label for="cotaData" class="toolbar__label">Data da puxada:</label>
+                <select id="cotaData" class="cell-select" title="A cota sobe sempre para D+1 ou D+2: no D0 o carro ainda sai da revenda"></select>
+                <label for="cotaCapacidade" class="toolbar__label toolbar__label--gap">Capacidade do veículo:</label>
+                <div class="days-input">
+                  <input id="cotaCapacidade" type="number" min="1" max="40" step="1" value="28">
+                  <span>paletes</span>
+                </div>
+              </div>
+              <div class="toolbar__right">
+                <button class="btn btn--outline btn--small" id="btnCotaLimpar" type="button" title="Desfaz as edições e volta para a sugestão calculada">Voltar à sugestão</button>
+                <button class="btn btn--primary btn--small" id="btnCotaExportar" type="button" disabled>Exportar sugestão</button>
+              </div>
+            </div>
+            <p class="data-info" id="cotaFonte"></p>
+            <p class="data-info" id="cotaResumo" aria-live="polite"></p>
+            <p class="data-info data-info--warn">Envio até <b>09h30</b> no Teams "00. COTAS DO DIA". A cota só é aprovada para volume marcado no Atlas e cortado pelo O9; confira o limite de corte antes de enviar. Não esqueça o Bag in Box.</p>
+            <div class="table-wrap">
+              <table class="grid grid--cotas">
+                <colgroup>
+                  <col style="width:42px"><col style="width:140px"><col style="width:260px"><col style="width:150px"><col style="width:190px">
+                  <col style="width:140px"><col style="width:300px"><col style="width:130px"><col style="width:110px"><col style="width:90px"><col style="width:120px"><col style="width:100px">
+                  <col style="width:110px"><col style="width:260px">
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th class="c-check"></th>
+                    <th>Data puxada</th>
+                    <th>Fábrica (UNB ORI)</th>
+                    <th>Tipo solicitação</th>
+                    <th>Motivo cota</th>
+                    <th>Nº pedido</th>
+                    <th>Cód. prod / Nome prod</th>
+                    <th>Corte O9</th>
+                    <th>Necessidade</th>
+                    <th>Paletes</th>
+                    <th>QTD SKU</th>
+                    <th>Priorização</th>
+                    <th>Cobertura</th>
+                    <th>Checagens</th>
+                  </tr>
+                </thead>
+                <tbody id="cotaRows"></tbody>
+              </table>
+            </div>
+            <p class="copy-status" id="cotaCopiaStatus" aria-live="polite"></p>
+            <textarea id="cotaTexto" class="copy-text" rows="6" hidden aria-label="Linhas da planilha de cotas"></textarea>
+          </div>
+          <div class="tab-panel" id="panel-transito" role="tabpanel" aria-labelledby="tab-transito" hidden>
+            <div class="toolbar">
+              <div class="toolbar__left">
+                <div class="seg" id="transitoVisao" role="group" aria-label="Visão">
+                  <button type="button" class="seg__btn" data-visao="produto">Por produto</button>
+                  <button type="button" class="seg__btn" data-visao="pedido">Por pedido</button>
+                </div>
+                <div class="search">
+                  <input id="transitoBusca" type="text" placeholder="Pesquise por código, produto ou pedido" aria-label="Pesquisar">
+                  <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </div>
+                <label class="check-label"><input type="checkbox" id="transitoCancelados"> Mostrar cancelados</label>
+                <button class="btn btn--outline btn--small" id="btnTransitoLimpar" type="button" hidden>Limpar filtros</button>
+              </div>
+            </div>
+            <div class="kpis" id="transitoKpis"></div>
+            <p class="data-info" id="transitoFonte"></p>
+            <div class="mobile-only mobile-filter"><select id="transitoFiltroColuna" class="cell-select" aria-label="Filtrar por coluna"></select></div>
+            <div class="table-wrap">
+              <table class="grid grid--transito">
+                <colgroup id="transitoCols"></colgroup>
+                <thead><tr id="transitoHead"></tr></thead>
+                <tbody id="transitoRows"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="tab-panel" id="panel-valor" role="tabpanel" aria-labelledby="tab-valor" hidden>
+            <div class="toolbar">
+              <div class="toolbar__left">
+                <div class="search">
+                  <input id="valorBusca" type="text" placeholder="Pesquise por código, produto ou fornecedor" aria-label="Pesquisar produto">
+                  <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </div>
+                <button class="btn btn--outline btn--small" id="btnValorLimpar" type="button" hidden>Limpar filtros</button>
+                <button class="btn btn--outline btn--small" id="btnValorExportar" type="button" disabled>Exportar tabela</button>
+              </div>
+            </div>
+            <div class="kpis" id="valorKpis"></div>
+            <p class="data-info" id="valorFonte"></p>
+            <div class="mobile-only mobile-filter"><select id="valorFiltroColuna" class="cell-select" aria-label="Filtrar por coluna"></select></div>
+            <div class="table-wrap">
+              <table class="grid grid--valor">
+                <colgroup>
+                  <col style="width:380px"><col style="width:170px"><col style="width:140px"><col style="width:120px"><col style="width:130px"><col style="width:170px">
+                  <col style="width:150px"><col style="width:150px"><col style="width:150px"><col style="width:150px"><col style="width:110px">
+                </colgroup>
+                <thead><tr id="valorHead"></tr></thead>
+                <tbody id="valorRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Gente > Banco de Horas: análise do relatório do cartão de ponto (lido no navegador) -->
+        <section class="card" id="pagina-banco-horas" data-pagina="banco-horas" hidden>
+          <div class="toolbar">
+            <div class="toolbar__left">
+              <label class="btn btn--primary btn--small" for="bhArquivo">Enviar relatório do ponto</label>
+              <input class="sr-only" id="bhArquivo" type="file" accept=".csv,.txt">
+              <button class="btn btn--outline btn--small" id="btnBhLimpar" type="button" title="Apaga do navegador os dados do ponto" hidden>Limpar dados</button>
+              <span class="bh-warn" id="bhStatus" aria-live="polite"></span>
+            </div>
+            <div class="toolbar__right">
+              <label class="check-label" id="bhUltimoWrap" hidden><input type="checkbox" id="bhUltimo"> <span id="bhUltimoTxt"></span></label>
+            </div>
+          </div>
+          <p class="data-info" id="bhInfo" aria-live="polite"></p>
+
+          <div class="tab-empty" id="bhVazio">
+            <strong>Banco de horas do time</strong>
+            <span>Envie o <b>relatorio_cartaoponto.csv</b> (cartão de ponto) para ver o saldo, as folgas, as faltas e os pontos de atenção.</span>
+            <span>O arquivo é lido só neste navegador. CPF, PIS e CTPS são descartados na leitura.</span>
+          </div>
+
+          <div id="bhConteudo" hidden>
+            <section class="bh-alerta" id="bhAlerta" hidden aria-live="polite">
+              <div class="bh-alerta__head">
+                <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3 2.5 20h19zM12 10v5m0 3v.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <div><strong id="bhAlertaTit"></strong><p id="bhAlertaSub"></p></div>
+                <button class="btn btn--primary btn--small" id="bhAlertaToggle" type="button">Revisar marcações</button>
+              </div>
+              <div class="bh-alerta__regras" id="bhAlertaRegras"></div>
+              <div id="bhAlertaPainel" hidden>
+                <div class="toolbar">
+                  <div class="toolbar__left">
+                    <select id="bhAlertaRegraSel" class="cell-select" aria-label="Filtrar por regra"></select>
+                    <select id="bhAlertaSevSel" class="cell-select" aria-label="Filtrar por gravidade">
+                      <option value="alta+media">Alta e média</option><option value="alta">Só alta</option><option value="todas">Todas (inclui baixa)</option>
+                    </select>
+                  </div>
+                  <div class="toolbar__right"><button class="btn btn--outline btn--small" id="bhAlertaExportar" type="button">Exportar lista</button><span class="data-info" id="bhAlertaCont"></span></div>
+                </div>
+                <div class="table-wrap bh-wrap bh-wrap--alerta">
+                  <table class="bh-tab bh-tab--colab"><thead><tr><th>Gravidade</th><th>Colaborador</th><th>Área</th><th>Dia</th><th>Regra</th><th>Detalhe</th></tr></thead><tbody id="bhAlertRows"></tbody></table>
+                </div>
+                <p class="bh-note">Regras: batida faltando (número ímpar de marcações), jornada acima de 14 h / 16 h, intervalo menor que 15 min ou maior que 3 h, jornada menor que 1 h, 1ª marcação a mais de 3 h da escala (ou escala cadastrada errada) e marcação manual exatamente no horário da escala. Clique na linha para abrir o espelho do colaborador.</p>
+              </div>
+            </section>
+
+            <h2 class="bh-h">Colaboradores</h2>
+            <div class="toolbar">
+              <div class="toolbar__left">
+                <div class="search">
+                  <input id="bhBusca" type="text" placeholder="Pesquise por nome, cargo ou área" aria-label="Pesquisar colaborador">
+                  <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </div>
+                <select id="bhArea" class="cell-select" aria-label="Filtrar por área"></select>
+                <select id="bhSituacao" class="cell-select" aria-label="Filtrar por situação">
+                  <option value="">Todas as situações</option>
+                  <option value="critico">Crítico (até -100 h)</option>
+                  <option value="negativo">Negativo (-100 a -20 h)</option>
+                  <option value="ok">Equilibrado (-20 a +40 h)</option>
+                  <option value="credito">Crédito alto (acima de 40 h)</option>
+                  <option value="sem">Sem banco</option>
+                </select>
+              </div>
+              <div class="toolbar__right"><span class="data-info" id="bhContagem"></span></div>
+            </div>
+            <div class="table-wrap bh-wrap bh-wrap--grande">
+              <table class="bh-tab bh-tab--colab"><thead><tr id="bhHead"></tr></thead><tbody id="bhRows"></tbody></table>
+            </div>
+            <p class="bh-note">Horas em H:MM. Clique em um colaborador para ver o espelho dia a dia. Marc. M/I = parcela das marcações manuais ou incluídas.</p>
+
+            <div class="kpis bh-kpis" id="bhKpis"></div>
+
+            <h2 class="bh-h">O que chama atenção</h2>
+            <div class="bh-ins-grid" id="bhInsights"></div>
+
+            <div class="bh-duo">
+              <div><h2 class="bh-h">Saldo por faixa</h2><div id="bhFaixas"></div></div>
+              <div><h2 class="bh-h">Fluxo semanal do banco</h2><div id="bhSemanas"></div></div>
+            </div>
+
+            <h2 class="bh-h">Saldo por área</h2>
+            <div class="table-wrap bh-wrap" id="bhAreas"></div>
+
+            <h2 class="bh-h">Conformidade da jornada</h2>
+            <div class="bh-conf-grid" id="bhConf"></div>
+
+            <h2 class="bh-h">Recomendações</h2>
+            <ol class="bh-recom" id="bhRecom"></ol>
+          </div>
+        </section>
+
+        <dialog class="bh-dlg" id="bhDlg" aria-labelledby="bhDlgTit">
+          <div class="bh-dlg__head"><div><h2 id="bhDlgTit"></h2><p id="bhDlgSub"></p></div><button class="popover__close" id="bhDlgFechar" type="button" aria-label="Fechar">×</button></div>
+          <div class="bh-dlg__res" id="bhDlgResumo"></div>
+          <div class="bh-dlg__tab"><table class="bh-tab"><thead><tr><th>Dia</th><th>Ocorrência</th><th>Marcações</th><th class="r">Trabalhado</th><th class="r">Banco do dia</th><th class="r">Saldo</th><th>Alertas</th></tr></thead><tbody id="bhDlgRows"></tbody></table></div>
+        </dialog>
+
+        <!-- Logística > Entrega > Roteirização: o app Gestão Cora 2.5 (roteirizacao.html), carregado só ao abrir -->
+        <!-- Logística > Armazém > Controle de Estoque -->
+        <section class="card" id="pagina-controle-estoque" data-pagina="controle-estoque" hidden>
+          <div class="steps" role="tablist" aria-label="Controle de Estoque">
+            <button type="button" class="steps__item steps__item--active" role="tab" id="tab-pavg" aria-controls="panel-pavg" aria-selected="true"><span class="steps__num">1</span>PAVG</button>
+          </div>
+          <div class="tab-panel" id="panel-pavg" role="tabpanel" aria-labelledby="tab-pavg">
+            <div class="kpis" id="pavgKpis"></div>
+            <p class="data-info" id="pavgFonte"></p>
+            <div class="table-wrap">
+              <table class="grid grid--pavg">
+                <colgroup><col style="width:220px"><col style="width:125px"><col style="width:125px"><col style="width:125px"><col style="width:125px"><col style="width:125px"><col style="width:125px"><col style="width:110px"></colgroup>
+                <thead><tr><th>Ativo de giro</th><th class="num">Cheios na Grade Cora</th><th class="num">Inventário 02.05.02</th><th class="num">Inventário − cheios</th><th class="num">Saldo do sistema</th><th class="num">Inventário − sistema</th><th class="num">Inventário anterior</th><th class="num">Variação</th></tr></thead>
+                <tbody id="pavgGrupos"></tbody>
+              </table>
+            </div>
+            <div class="pavg-barra">
+              <span class="data-info" id="pavgDivTxt"></span>
+              <label class="pavg-barra__chk"><input type="checkbox" id="pavgSoDiv" disabled> Só divergências</label>
+              <button class="btn btn--outline btn--small" id="btnPavgExportar" type="button" disabled>Exportar tabela</button>
+            </div>
+            <div class="table-wrap">
+              <table class="grid grid--pavg">
+                <colgroup><col style="width:290px"><col style="width:80px"><col style="width:160px"><col style="width:120px"><col style="width:120px"><col style="width:110px"><col style="width:100px"></colgroup>
+                <thead><tr><th>Produto</th><th>Tipo</th><th>Grupo</th><th class="num">Grade Cora</th><th class="num">Saldo 02.05.02</th><th class="num">Inventário</th><th class="num">Diferença</th></tr></thead>
+                <tbody id="pavgItens"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+        <!-- Cadastro: produtos, veículos, colaboradores e pontos de apoio (montado por cad-pagina.js) -->
+        <section class="card" id="pagina-cadastro" data-pagina="cadastro" hidden>
+          <div class="steps" id="cadSteps" role="tablist" aria-label="Cadastro">
+            <button type="button" class="steps__item steps__item--active" role="tab" id="cadtab-colaboradores" data-cad="colaboradores" aria-selected="true"><span class="steps__num">1</span>Colaboradores</button>
+            <button type="button" class="steps__item" role="tab" id="cadtab-acessos" data-cad="acessos" aria-selected="false" tabindex="-1"><span class="steps__num">2</span>Perfis e acessos</button>
+          </div>
+          <div class="cad-painel" id="cadPainel" role="tabpanel"></div>
+        </section>
+        <!-- Logística > Entrega > Frota (montado por frota.js) -->
+        <section class="card" id="pagina-frota-veiculos" data-pagina="frota-veiculos" hidden>
+          <div id="frotaPainel"></div>
+        </section>
+        <section class="card" id="pagina-frota-checklist" data-pagina="frota-checklist" hidden>
+          <div class="steps" id="ckSteps" role="tablist" aria-label="Checklist">
+            <button type="button" class="steps__item steps__item--active" role="tab" data-ck="rel" aria-selected="true"><span class="steps__num">1</span>Relatório</button>
+            <button type="button" class="steps__item" role="tab" data-ck="man" aria-selected="false"><span class="steps__num">2</span>Registro manual</button>
+          </div>
+          <div id="checklistRel"></div>
+          <div id="checklistPainel" hidden></div>
+        </section>
+        <!-- Logística > Frota > Documentos: abas da planilha 1.1 Gestão de Documentos (montado por frota-docs-ui.js) -->
+        <section class="card" id="pagina-frota-docs" data-pagina="frota-docs" hidden>
+          <div id="frotaDocs"></div>
+        </section>
+        <!-- Logística > Entrega > Escala -->
+        <section class="pagina-embed" id="pagina-escala" data-pagina="escala" hidden>
+          <iframe id="frameEscala" title="Escala diária" data-src="escala.html"></iframe>
+        </section>
+        <section class="pagina-embed" id="pagina-roteirizacao" data-pagina="roteirizacao" hidden>
+          <iframe id="frameRoteirizacao" title="Roteirização · Gestão Cora 2.5" data-src="roteirizacao.html"></iframe>
+        </section>
+        <section class="pagina-embed" id="pagina-workstation" data-pagina="workstation" hidden>
+          <iframe id="frameWorkstation" title="Workstation Logística" data-src="workstation.html"></iframe>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Menu de filtro da coluna (estilo Excel) -->
+  <div class="colfilter" id="colFilter" role="dialog" aria-label="Filtro da coluna" hidden>
+    <button class="colfilter__action" type="button" data-sort="1">
+      <svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4v16m0 0-3-3m3 3 3-3M14 5h6M14 10h5M14 15h4M14 20h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      Classificar do menor para o maior (A → Z)
+    </button>
+    <button class="colfilter__action" type="button" data-sort="-1">
+      <svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 20V4m0 0L4 7m3-3 3 3M14 5h2M14 10h4M14 15h5M14 20h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      Classificar do maior para o menor (Z → A)
+    </button>
+    <button class="colfilter__action" type="button" id="colFilterClear">
+      <svg viewBox="0 0 24 24" width="14" height="14"><path d="M4 5h16l-6 7v6l-4 2v-8zM16 16l5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      <span id="colFilterClearLabel">Limpar filtro</span>
+    </button>
+    <div class="colfilter__search">
+      <input id="colFilterSearch" type="text" placeholder="Pesquisar" aria-label="Pesquisar valores">
+      <svg viewBox="0 0 24 24" width="13" height="13"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </div>
+    <div class="colfilter__list" id="colFilterList"></div>
+    <div class="colfilter__foot">
+      <button class="btn btn--outline btn--small" id="colFilterCancel" type="button">Cancelar</button>
+      <button class="btn btn--primary btn--small" id="colFilterOk" type="button">OK</button>
+    </div>
+  </div>
+
+  <script src="util.js"></script>
+  <script src="data.js"></script>
+  <script src="produtos.js"></script>
+  <script src="cora.js"></script>
+  <script src="previsao.js"></script>
+  <script src="xlsx.js"></script>
+  <script src="cotas.js"></script>
+  <script src="valor.js"></script>
+  <script src="pavg.js"></script>
+  <script src="pasta.js"></script>
+  <script src="transito.js"></script>
+  <script src="banco-horas.js"></script>
+  <script src="cad-dados.js"></script>
+  <script src="cad-ligacao.js"></script>
+  <script src="cad-produtos.js"></script>
+  <script src="cad-gente.js"></script>
+  <script src="cad-pontos.js"></script>
+  <script src="cad-acesso.js"></script>
+  <script src="cad-ponto.js"></script>
+  <script src="cad-pagina.js"></script>
+  <script src="frota-pcd.js"></script>
+  <script src="frota.js"></script>
+  <script src="frota-checklist.js"></script>
+  <script src="frota-relatorio.js"></script>
+  <script src="frota-relatorio-ui.js"></script>
+  <script src="frota-docs.js"></script>
+  <script src="frota-docs-ui.js"></script>
+  <script src="inicio.js"></script>
+  <script src="app.js"></script>
+  <script src="busca.js"></script>
+  <script src="mobile.js"></script>
+  <script src="resize.js"></script>
+  <script>
+    // Modo offline do app instalado (só funciona servido por https ou localhost, não abrindo o arquivo direto)
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>
+
+</body></html>
