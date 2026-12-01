@@ -12,7 +12,7 @@
     'controle-estoque': { nome: 'Controle de estoque', area: 'armazem' }, puxada: { nome: 'Puxada', area: 'puxada' },
     escala: { nome: 'Escala', area: 'entrega' }, roteirizacao: { nome: 'Roteirização', area: 'entrega' },
     'frota-veiculos': { nome: 'Frota · Veículos', area: 'frota' }, 'frota-checklist': { nome: 'Frota · Checklist', area: 'frota' },
-    'banco-horas': { nome: 'Banco de horas', area: 'gente' }, cadastro: { nome: 'Cadastro', area: 'cadastro' }
+    'banco-horas': { nome: 'Banco de horas', area: 'gente' }, metas: { nome: 'Metas e incentivos', area: 'gente' }, cadastro: { nome: 'Cadastro', area: 'cadastro' }
   };
   const C = () => root.Cadastro;
 
