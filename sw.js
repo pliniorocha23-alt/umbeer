@@ -1,11 +1,11 @@
 // Service worker do app: guarda os arquivos da página para abrir sem internet.
 // Rede primeiro (pega a versão nova quando houver internet), cache quando estiver offline.
 // Ao publicar uma versão nova, troque VERSAO para limpar o cache antigo.
-const VERSAO = 'umbeer-puxada-v112';
+const VERSAO = 'umbeer-puxada-v113';
 // Arquivos pesados da Roteirização (cerca de 550 KB): não são baixados a cada versão nova, só quando a página é aberta.
 // Ficam em um cache próprio, que não é apagado na troca de versão, para a Roteirização continuar abrindo sem internet.
 const PESADOS = 'umbeer-pesados';
-const SOB_DEMANDA = ['roteirizacao.html', 'cadastro-csc.js', 'escala.html'];
+const SOB_DEMANDA = ['roteirizacao.html', 'cadastro-csc.js', 'escala.html', 'metas.html'];
 const cacheDe = url => SOB_DEMANDA.some(f => url.pathname.endsWith('/' + f)) ? PESADOS : VERSAO;
 const ARQUIVOS = [
   './', './index.html', './util.js', './styles.css', './app.js', './data.js', './produtos.js', './cora.js', './previsao.js',

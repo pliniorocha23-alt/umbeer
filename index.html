@@ -100,6 +100,9 @@
             <a class="nav-item nav-item--leaf" href="#banco-horas" data-pagina="banco-horas">
               <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg><span class="nav-item__text"><b>Banco de Horas</b></span>
             </a>
+            <a class="nav-item nav-item--leaf" href="#metas" data-pagina="metas">
+              <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg><span class="nav-item__text"><b>Metas e Incentivos</b></span>
+            </a>
           </div>
           <a class="nav-item nav-item--soon" aria-disabled="true" title="Subáreas em construção (em breve)">
             <svg class="nav-item__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="nav-item__text"><b>Vendas</b><small>Central comercial e vendas</small></span><span class="nav-item__tag">em breve</span>
@@ -610,6 +613,10 @@
           <div id="frotaDocs"></div>
         </section>
         <!-- Logística > Entrega > Escala -->
+        <!-- Gente > Metas e Incentivos (painel de metas, produtividade e incentivos; dados só no navegador) -->
+        <section class="pagina-embed" id="pagina-metas" data-pagina="metas" hidden>
+          <iframe id="frameMetas" title="Metas e Incentivos" data-src="metas.html"></iframe>
+        </section>
         <section class="pagina-embed" id="pagina-escala" data-pagina="escala" hidden>
           <iframe id="frameEscala" title="Escala diária" data-src="escala.html"></iframe>
         </section>
