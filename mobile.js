@@ -55,7 +55,7 @@
   }
 
   window.addEventListener('load', () => {
-    ['rows', 'cotaRows', 'valorRows', 'transitoRows'].forEach(observar);
+    ['rows', 'cotaRows', 'valorRows', 'transitoRows', 'pavgGrupos', 'pavgItens'].forEach(observar);
     seletor('estoqueFiltroColuna', window.EstoqueFiltro);
     seletor('valorFiltroColuna', window.ValorEstoque && window.ValorEstoque.filtro);
     seletor('transitoFiltroColuna', window.PedidosTransito && window.PedidosTransito.filtro);
