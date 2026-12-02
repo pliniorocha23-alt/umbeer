@@ -58,11 +58,12 @@
         msg('Lendo ' + f.name + '…');
         const r = FR.ler(await window.Xlsx.primeiraAba(await f.arrayBuffer()));
         if (r.erro) return msg(r.erro);
+        const res = FR.resumoEnvio(todos, r);
         const novo = { v: 1, checklists: juntar(todos, r.checklists), atualizado: new Date().toISOString(), arquivo: f.name };
         if (!Util.salvar(FR.CHAVE, novo)) return msg('Não foi possível gravar: armazenamento do navegador cheio. Use “Apagar dados” e envie de novo.');
         estado.dia = String(r.checklists.map(c => c.dexec).sort().pop()).slice(0, 10);
         montar();
-        area.querySelector('#frlMsg').innerHTML = `<div class="frl-msg">Relatório lido: ${r.checklists.length} checklist(s), ${r.linhas} linhas.</div>`;
+        area.querySelector('#frlMsg').innerHTML = `<div class="frl-msg">Relatório lido: ${res.novos} novo(s), ${res.atualizados} já guardado(s) e atualizado(s), ${r.linhas} linhas.${res.aviso.length ? ' Atenção: ' + esc(res.aviso.join('; ')) + '.' : ''}</div>`;
       } catch (err) { Util.falha('ler o relatório de checklist', err); msg('Não foi possível ler o arquivo. Confirme que é o .xlsx do relatório de checklist, sem alterar as colunas.'); }
     };
     const pl = area.querySelector('#frlPlaca'); if (pl) pl.onchange = e => { estado.placa = e.target.value; montar(); };

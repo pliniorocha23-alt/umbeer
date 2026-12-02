@@ -1,16 +1,15 @@
 // Service worker do app: guarda os arquivos da página para abrir sem internet.
 // Rede primeiro (pega a versão nova quando houver internet), cache quando estiver offline.
 // Ao publicar uma versão nova, troque VERSAO para limpar o cache antigo.
-const VERSAO = 'umbeer-puxada-v113';
+const VERSAO = 'umbeer-puxada-v130';
 // Arquivos pesados da Roteirização (cerca de 550 KB): não são baixados a cada versão nova, só quando a página é aberta.
 // Ficam em um cache próprio, que não é apagado na troca de versão, para a Roteirização continuar abrindo sem internet.
 const PESADOS = 'umbeer-pesados';
-const SOB_DEMANDA = ['roteirizacao.html', 'cadastro-csc.js', 'escala.html', 'metas.html'];
+const SOB_DEMANDA = ['roteirizacao.html', 'cadastro-csc.js', 'escala.html'];
 const cacheDe = url => SOB_DEMANDA.some(f => url.pathname.endsWith('/' + f)) ? PESADOS : VERSAO;
 const ARQUIVOS = [
   './', './index.html', './util.js', './styles.css', './app.js', './data.js', './produtos.js', './cora.js', './previsao.js',
   './xlsx.js', './cotas.js', './valor.js', './pavg.js', './pasta.js', './transito.js', './banco-horas.js', './inicio.js', './busca.js', './cad-dados.js', './cad-ligacao.js', './cad-produtos.js', './cad-gente.js', './cad-pontos.js', './cad-pagina.js', './cad-acesso.js', './cad-ponto.js', './cad-io.js', './frota.js', './frota-checklist.js', './frota-relatorio.js', './frota-relatorio-ui.js', './frota-docs.js', './frota-docs-ui.js', './frota-pcd.js', './mobile.js', './resize.js', './manifest.webmanifest',
-  './login.html', './login.js', './auth-guard.js',
   './assets/logo-umbeer.png', './assets/selo-dpo-2026.jpg', './assets/icon-192.png', './assets/icon-512.png', './assets/apple-touch-icon.png'
 ];
 

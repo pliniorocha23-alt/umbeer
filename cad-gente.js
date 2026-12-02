@@ -24,6 +24,9 @@
     a.download = 'umbeer-lista-' + norm(d.titulo) + '-' + z.getFullYear() + p(z.getMonth() + 1) + p(z.getDate()) + (xl ? '.xlsx' : '.csv');
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
+  // C2.2 (3ª fatia): escolher colunas. Devolve o índice das colunas visíveis (sempre ao menos a 1ª); ocultas = índices escondidos
+  const visiveis = (d, ocultas) => { const v = d.colunas.map((c, i) => i).filter(i => !(ocultas || []).includes(i)); return v.length ? v : [0]; };
+  const comColunas = (d, ocultas) => Object.assign({}, d, { colunas: visiveis(d, ocultas).map(i => d.colunas[i]) });
   const CAMPO_ERRO = [[/^Placa/, 'placa'], [/^Tipo/, 'tipo'], [/^Capacidade em caixas/, 'capacidadeCaixas'], [/^Capacidade em peso/, 'capacidadePeso'], [/^Capacidade/, 'capacidadePaletes'], [/^Informe o nome/, 'nome'], [/^Informe a fun/, 'funcao'],
     [/^Hor[aá]rio/, 'horarioEscala'], [/^Perfil/, 'perfil'], [/^Operador precisa/, 'areaAcesso']];
   const campoDoErro = msg => (CAMPO_ERRO.find(x => x[0].test(msg)) || [])[1] || '';
@@ -115,7 +118,8 @@
     const d = DEF[nome]; if (!d) return;
     if (!document.getElementById('cadg-css')) { const s = document.createElement('style'); s.id = 'cadg-css'; s.textContent = CSS; document.head.appendChild(s); }
     el.classList.add('cadg');
-    const f = { q: '', so: '', ord: -1, dir: 1 };
+    const CH_COL = 'umbeer_cad_colunas_' + nome;
+    const f = { q: '', so: '', ord: -1, dir: 1, ocultas: Util.lerSalvo(CH_COL, [], v => Array.isArray(v)).filter(i => Number.isInteger(i) && i > 0 && i < d.colunas.length), abrirCols: false };
     const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
     const edita = () => nome !== 'colaboradores' || !root.CadAcesso || root.CadAcesso.pode('cadastro') === 'editar';
@@ -123,23 +127,30 @@
       const todos = tabela(nome).listar(), q = norm(f.q).trim();
       const l = todos.filter(r => (!q || norm(d.colunas.map(c => c[1](r)).join(' ')).includes(q)) && (!f.so || (f.so === 'inativo' ? !r.ativo : r.ativo)))
         
-      const lo = ordenar(l, f.ord >= 0 ? d.colunas[f.ord][1] : null, f.dir, d);
+      if (f.ocultas.includes(f.ord)) f.ord = -1;
+      const vis = visiveis(d, f.ocultas), lo = ordenar(l, f.ord >= 0 ? d.colunas[f.ord][1] : null, f.dir, d);
       el.innerHTML = `<h2>${d.titulo}</h2><div class="cadg-barra">
         <input type="search" id="cadg-q" placeholder="Buscar" value="${esc(f.q)}">
         <select id="cadg-so"><option value="">Todos</option><option value="ativo"${f.so === 'ativo' ? ' selected' : ''}>Ativos</option><option value="inativo"${f.so === 'inativo' ? ' selected' : ''}>Inativos</option></select>
         ${edita() ? `<button class="prim" id="cadg-novo">${d.novo}</button>` : ''}
+        ${todos.length ? '<button type="button" id="cadg-cols" aria-expanded="' + f.abrirCols + '">Colunas</button>' : ''}
         ${l.length ? '<button type="button" id="cadg-xlsx" title="Baixa a lista como está na tela">Exportar lista .xlsx</button><button type="button" id="cadg-csv" title="Baixa a lista como está na tela">.csv</button>' : ''}</div>
+        ${f.abrirCols && todos.length ? '<div class="cadg-info" id="cadg-colsbox">' + d.colunas.map((c, i) => '<label style="margin-right:12px;white-space:nowrap"><input type="checkbox" data-c="' + i + '"' + (f.ocultas.includes(i) ? '' : ' checked') + (i === 0 ? ' disabled' : '') + '> ' + esc(c[0]) + '</label>').join('') + '</div>' : ''}
         ${edita() ? '' : '<div class="cadg-info">Somente leitura: só o perfil Administrador altera colaboradores.</div>'}
         <div class="cadg-info">${l.length} de ${todos.length}</div>
-        ${todos.length ? `<div class="cadg-rolar"><table><thead><tr>${d.colunas.map((c, i) => `<th aria-sort="${f.ord === i ? (f.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="cadg-ord" data-o="${i}" title="Ordenar por ${esc(c[0])}">${c[0]}${f.ord === i ? (f.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}<th>Situação</th></tr></thead><tbody>${
-          lo.map(r => `<tr data-i="${esc(d.id(r))}" class="${r.ativo ? '' : 'inativo'}">${d.colunas.map(c => `<td>${esc(c[1](r))}</td>`).join('')}<td>${r.ativo ? 'Ativo' : 'Inativo'}</td></tr>`).join('') ||
-          `<tr><td colspan="${d.colunas.length + 1}">Nada com esses filtros.</td></tr>`}</tbody></table></div>`
+        ${todos.length ? `<div class="cadg-rolar"><table><thead><tr>${vis.map(i => [i, d.colunas[i]]).map(([i, c]) => `<th aria-sort="${f.ord === i ? (f.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="cadg-ord" data-o="${i}" title="Ordenar por ${esc(c[0])}">${c[0]}${f.ord === i ? (f.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}<th>Situação</th></tr></thead><tbody>${
+          lo.map(r => `<tr data-i="${esc(d.id(r))}" class="${r.ativo ? '' : 'inativo'}">${vis.map(i => `<td>${esc(d.colunas[i][1](r))}</td>`).join('')}<td>${r.ativo ? 'Ativo' : 'Inativo'}</td></tr>`).join('') ||
+          `<tr><td colspan="${vis.length + 1}">Nada com esses filtros.</td></tr>`}</tbody></table></div>`
           : `<div class="cadg-vazio">Nenhum ${d.um} cadastrado ainda.</div>`}`;
       const q$ = id => el.querySelector(id);
       q$('#cadg-q').oninput = e => { f.q = e.target.value; const p = e.target.selectionStart; desenhar(); const n = q$('#cadg-q'); n.focus(); n.setSelectionRange(p, p); };
       q$('#cadg-so').onchange = e => { f.so = e.target.value; desenhar(); };
       el.querySelectorAll('.cadg-ord').forEach(b => { b.onclick = e => { e.stopPropagation(); const i = Number(b.dataset.o); if (f.ord === i) f.dir = -f.dir; else { f.ord = i; f.dir = 1; } desenhar(); const n = el.querySelector('.cadg-ord[data-o="' + i + '"]'); if (n) n.focus(); }; });
-      if (q$('#cadg-xlsx')) { q$('#cadg-xlsx').onclick = () => baixarLista(d, lo, 'xlsx'); q$('#cadg-csv').onclick = () => baixarLista(d, lo, 'csv'); }
+      if (q$('#cadg-xlsx')) { q$('#cadg-xlsx').onclick = () => baixarLista(comColunas(d, f.ocultas), lo, 'xlsx'); q$('#cadg-csv').onclick = () => baixarLista(comColunas(d, f.ocultas), lo, 'csv'); }
+      if (q$('#cadg-cols')) q$('#cadg-cols').onclick = () => { f.abrirCols = !f.abrirCols; desenhar(); };
+      el.querySelectorAll('#cadg-colsbox input[data-c]').forEach(x => { x.onchange = () => {
+        const i = Number(x.dataset.c); f.ocultas = x.checked ? f.ocultas.filter(k => k !== i) : f.ocultas.concat(i);
+        Util.salvar(CH_COL, f.ocultas); desenhar(); const n = el.querySelector('#cadg-colsbox input[data-c="' + i + '"]'); if (n) n.focus(); }; });
       if (q$('#cadg-novo')) q$('#cadg-novo').onclick = () => ficha(null);
       el.querySelectorAll('tbody tr[data-i]').forEach(tr => { tr.onclick = () => ficha(tr.dataset.i); });
     }
@@ -197,6 +208,6 @@
     }
     desenhar();
   }
-  const api = { montar, DEF, TIPOS, ordenar, campoDoErro, matrizLista, csvLista };
+  const api = { montar, DEF, TIPOS, ordenar, campoDoErro, matrizLista, csvLista, visiveis, comColunas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CadGente = api;
 })(typeof window !== 'undefined' ? window : globalThis);

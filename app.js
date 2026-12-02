@@ -694,7 +694,8 @@
     }],
     ['malha', 'Lendo a malha…', async f => {
       const m = window.Previsao.lerMalha(await readText(f), window.PRODUTOS || {});
-      return { msg: `Malha ${m.data}: ${Object.keys(m.porCodigo).length} produtos`, aplicar: () => { malha = m; save(MALHA_KEY, malha); } };
+      const avM = [m.datas > 1 ? `o arquivo traz ${m.datas} datas de puxada: confira, a data usada é ${m.data}` : '', m.repetidas ? `${m.repetidas} linha${m.repetidas === 1 ? '' : 's'} com produto e fábrica repetidos` : ''].filter(Boolean).join('; ');
+      return { msg: `Malha ${m.data}: ${Object.keys(m.porCodigo).length} produtos${avM ? ` (${avM})` : ''}`, aplicar: () => { malha = m; save(MALHA_KEY, malha); } };
     }],
     ['custo', 'Lendo o custo médio…', async f => {
       const c = await window.ValorEstoque.carregarCusto(f);
@@ -785,17 +786,16 @@
   (function () {
     const btn = $('btnPasta'), troca = $('btnPastaTrocar'), info = $('pastaInfo');
     if (!btn || !window.Pasta) return;
-    const nuv = $('btnNuvem');
-    async function rodar(trocar, daNuvem) {
-      btn.disabled = troca.disabled = true; if (nuv) nuv.disabled = true;
+    async function rodar(trocar) {
+      btn.disabled = troca.disabled = true;
       info.classList.remove('is-error');
-      info.textContent = daNuvem ? 'Buscando relatórios na nuvem…' : 'Lendo a pasta…';
+      info.textContent = 'Lendo a pasta…';
       try {
-        const r = daNuvem ? await window.Pasta.lerNuvem(trocar) : await window.Pasta.ler(trocar);
+        const r = await window.Pasta.ler(trocar);
         const achados = [], faltam = [];
         Object.keys(NOME_UPLOAD).forEach(key => {
           const e = r.escolhidos[key];
-          if (!e) { if (!(r.iguais || []).includes(key)) faltam.push(NOME_UPLOAD[key]); return; }
+          if (!e) { faltam.push(NOME_UPLOAD[key]); return; }
           uploads[key] = e.file;
           $(key + 'FileName').textContent = `${e.caminho} · ${kb(e.file.size)}`;
           $(key + 'File').closest('.upload-item').classList.add('is-ready');
@@ -803,12 +803,7 @@
         });
         const p = r.escolhidos.ponto;
         if (p && window.BancoHoras && window.BancoHoras.carregar) { window.BancoHoras.carregar(p.file); achados.push('Cartão de ponto'); }
-        else if (!(r.iguais || []).includes('ponto')) faltam.push('Cartão de ponto');
-        if (daNuvem) {
-          window.Pasta.marcarNuvem(r);
-          const quando = new Date(r.atualizadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-          info.textContent = `Nuvem (enviado em ${quando}): ${achados.length} atualizado(s)` + ((r.iguais || []).length ? ` · ${r.iguais.length} já estava(m) em dia` : '');
-        } else
+        else faltam.push('Cartão de ponto');
         info.textContent = `Pasta "${r.pasta}": ${achados.length} relatórios reconhecidos` +
           (faltam.length ? ` · não encontrados: ${faltam.join(', ')}` : '') +
           (r.ignorados.length ? ` · ${r.ignorados.length} arquivo(s) não reconhecido(s)` : '');
@@ -816,16 +811,10 @@
       } catch (err) {
         info.textContent = err.message || 'Não foi possível ler a pasta.';
         info.classList.add('is-error');
-      } finally { btn.disabled = troca.disabled = false; if (nuv) nuv.disabled = false; }
+      } finally { btn.disabled = troca.disabled = false; }
     }
     btn.addEventListener('click', () => rodar(false));
     troca.addEventListener('click', () => rodar(true));
-    if (nuv) {
-      nuv.addEventListener('click', () => rodar(false, true));
-      // ao abrir e a cada 10 min (aba visível): se a nuvem tem relatório novo, aplica sozinho
-      const auto = async () => { if (!document.hidden && !nuv.disabled && await window.Pasta.nuvemMudou()) rodar(false, true); };
-      setTimeout(auto, 2500); setInterval(auto, 10 * 60 * 1000);
-    }
   })();
 
   // Abas: Estoque / Sugestão Cotas / Pedidos em Trânsito / Valor Estoque

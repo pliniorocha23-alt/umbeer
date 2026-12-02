@@ -20,8 +20,7 @@
     ['Frota · Veículos', 'Logística / Frota', 'frota-veiculos', '', 'frota carros caminhao placa'],
     ['Frota · Checklist', 'Logística / Frota', 'frota-checklist', '', 'frota vistoria saida veiculo carro'],
     ['Workstation Logística', 'Logística', 'workstation', '', 'escalas metas remuneracao'],
-    ['Banco de Horas', 'Gente', 'banco-horas', '', 'ponto interjornada colaborador'],
-    ['Metas e Incentivos', 'Logística', 'metas', '', 'meta incentivo produtividade bonus ranking apuracao motorista ajudante']
+    ['Banco de Horas', 'Gente', 'banco-horas', '', 'ponto interjornada colaborador']
   ].map(t => ({ nome: t[0], sub: t[1], pagina: t[2], aba: t[3], chave: norm(t[0] + ' ' + t[1] + ' ' + t[4]) }));
 
   let prods = null;   // montado na primeira busca

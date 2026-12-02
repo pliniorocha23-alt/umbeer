@@ -143,7 +143,7 @@
     const semanas = new Map();
     const tot = { folgas: 0, folgasMin: 0, folgasSemSaldo: 0, folgasSemSaldoColab: new Set(), faltas: 0, faltasMin: 0, faltasMassa: 0, faltasMassaMin: 0, extrasMin: 0, atrasoMin: 0 };
     const satDia = {}, cargoManual = {}, cargoImpar = {};
-    const cf = { dia10: 0, dia10Sab: 0, dia12: 0, diasTrab: 0, intCurto: 0, semInt: 0, impar: 0, ij: 0, ijErro: 0, ijPares: 0, manual: 0, marcas: 0, satHoras: 0 };
+    const cf = { dia10: 0, dia10Sab: 0, dia12: 0, diasTrab: 0, intCurto: 0, semInt: 0, impar: 0, ij: 0, ijErro: 0, ijImpar: 0, ijPares: 0, manual: 0, marcas: 0, satHoras: 0 };
 
     const indCad = window.CadPonto ? CadPonto.indice() : null;   // Cadastro de Colaboradores (C3.3): só preenche cargo/área que o ponto não trouxe
     porColab.forEach((rows, n) => {
@@ -210,8 +210,12 @@
               const noturna = r.ps != null && r.pv > 0 && r.ps + r.pv + 120 >= 1440;
               const erro = virou && (gap < 120 || (r.ps != null && !noturna));
               if (erro) { prox.fIjErro = true; cf.ijErro++; }
-              ijLista.push({ n, nome: c.nome, cargo: c.cargo, area: c.area, t: r.t, sai, ent: prox.p[0], gap, erro,
-                obs: erro ? `Saída às ${hh(sai)} depois da meia-noite${noturna || r.ps == null ? '' : ' em escala diurna'}${gap < 120 ? ', colada na entrada seguinte' : ''}: conferir a batida` : '' });
+              // número ímpar de marcações na véspera: a última marcação pode não ser a saída (batida faltando), então o descanso é estimado
+              const imp = r.p.length % 2 === 1;
+              if (imp) { prox.fIjImpar = true; cf.ijImpar++; }
+              ijLista.push({ n, nome: c.nome, cargo: c.cargo, area: c.area, t: r.t, sai, ent: prox.p[0], gap, erro, imp,
+                obs: [erro ? `Saída às ${hh(sai)} depois da meia-noite${noturna || r.ps == null ? '' : ' em escala diurna'}${gap < 120 ? ', colada na entrada seguinte' : ''}: conferir a batida` : '',
+                  imp ? `Véspera com ${r.p.length} ${r.p.length === 1 ? 'marcação' : 'marcações'} (batida faltando): descanso estimado pela última marcação, conferir` : ''].filter(Boolean).join(' · ') });
               alertas.push({ n, nome: c.nome, area: c.area, cargo: c.cargo, t: prox.t, w: prox.w, k: 'ij', sev: 'media', rn: REGRAS.ij.nome, det: `${hm(gap)} de descanso (saída ${hh(r.p[r.p.length - 1])} → entrada ${hh(prox.p[0])})` });
               c.susp.media++;
             }
@@ -358,7 +362,7 @@
       ['Jornada acima de 10 h', cf.dia10, `${pct(cf.dia10, cf.diasTrab)} dos dias trabalhados`, por('dia10'), c => c.dia10 + ' dias'],
       ['Sem marcação de intervalo (> 6 h)', cf.semInt, 'só entrada e saída', por('semInt'), c => c.semInt + ' dias'],
       ['Intervalo menor que 1 h', cf.intCurto, 'jornadas com 4 marcações', por('intCurto'), c => c.intCurto + ' dias'],
-      ['Interjornada <11h', cf.ij, `${pct(cf.ij, cf.ijPares)} dos pares de dias seguidos` + (cf.ijErro ? ` · ${cf.ijErro} com provável erro de marcação` : ''), por('ij'), c => c.ij + ' vezes',
+      ['Interjornada <11h', cf.ij, `${pct(cf.ij, cf.ijPares)} dos pares de dias seguidos` + (cf.ijErro ? ` · ${cf.ijErro} com provável erro de marcação` : '') + (cf.ijImpar ? ` · ${cf.ijImpar} com batida faltando na véspera` : ''), por('ij'), c => c.ij + ' vezes',
         cf.ij ? '<button class="btn btn--outline btn--small" type="button" data-bh-exportar-ij style="margin-top:8px">Exportar lista</button>' : ''],
       ['Marcações incompletas', cf.impar, 'dia com batida faltando', por('impar'), c => c.impar + ' dias'],
       ['Mais de 50% de marcações M/I', cf.manualColab, 'colaboradores', colabs.filter(c => c.marcas && c.pctManual > .5).sort((x, y) => y.manuais - x.manuais), c => Math.round(c.pctManual * 100) + '%']
@@ -371,10 +375,10 @@
   function exportarInterjornada() {
     const a = analise;
     if (!a || !a.ijLista.length || !window.Xlsx || !window.Xlsx.criar) return;
-    const cab = ['Colaborador', 'Cargo', 'Área', 'Dia da saída', 'Saída', 'Dia da entrada', 'Entrada', 'Descanso (h:mm)', 'Faltou para 11 h', 'Provável erro de marcação', 'Observação'];
+    const cab = ['Colaborador', 'Cargo', 'Área', 'Dia da saída', 'Saída', 'Dia da entrada', 'Entrada', 'Descanso (h:mm)', 'Faltou para 11 h', 'Provável erro de marcação', 'Véspera com batida faltando', 'Observação'];
     const linhas = [...a.ijLista].sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR') || x.t - y.t).map(x => {
       const dSai = x.t + Math.floor(x.sai / 1440);       // saída depois da meia-noite pertence ao dia seguinte
-      return [x.nome, x.cargo, x.area, dataBrAno(dSai), hh(x.sai), dataBrAno(x.t + 1), hh(x.ent), hm(x.gap), hm(LIM.interjornada - x.gap), x.erro ? 'Sim' : '', x.obs];
+      return [x.nome, x.cargo, x.area, dataBrAno(dSai), hh(x.sai), dataBrAno(x.t + 1), hh(x.ent), hm(x.gap), hm(LIM.interjornada - x.gap), x.erro ? 'Sim' : '', x.imp ? 'Sim' : '', x.obs];
     });
     const url = URL.createObjectURL(window.Xlsx.criar([cab, ...linhas], { aba: 'Interjornada', largura: 22 }));
     const link = document.createElement('a');
@@ -496,7 +500,7 @@
       `<span>Saldo início <b>${hm(c.saldoIni)}</b></span><span>Extras <b class="bh-pos">${hm(c.cred)}</b></span><span>Folgas banco <b class="bh-neg">${hm(c.folgasMin)}</b></span>` +
       `<span>Faltas <b class="bh-neg">${hm(c.faltasMin)}</b></span><span>Saldo atual <b class="${cls(c.saldo)}">${hm(c.saldo)}</b></span>`;
     $('bhDlgRows').innerHTML = c.rows.map(r => {
-      const alertas = [r.f10 ? '>10 h' : '', r.fInt ? 'intervalo <1 h' : '', r.fSemInt ? 'sem intervalo' : '', r.fIj ? '<11 h entre jornadas' + (r.fIjErro ? ' (conferir saída da véspera)' : '') : '', r.semSaldo ? 'sem saldo' : ''].filter(Boolean);
+      const alertas = [r.f10 ? '>10 h' : '', r.fInt ? 'intervalo <1 h' : '', r.fSemInt ? 'sem intervalo' : '', r.fIj ? '<11 h entre jornadas' + (r.fIjErro ? ' (conferir saída da véspera)' : r.fIjImpar ? ' (véspera com batida faltando)' : '') : '', r.semSaldo ? 'sem saldo' : ''].filter(Boolean);
       const susp = (r.al || []).filter(x => x.sev !== 'baixa').map(x => `<span class="bh-chip ${SEV[x.sev][1]}" title="Possível marcação errada">⚠ ${x.nome}</span>`).join(' ');
       return `<tr><td>${dataBr(r.t)} <small>${DOW[r.w]}</small></td><td>${TIPO[r.k]}${r.k === 'falta' && analise.diasMassa.includes(r.t) ? ' <small>(lote)</small>' : ''}</td>
         <td>${r.p.map((x, i) => hh(x) + (r.m[i] && r.m[i] !== 'C' ? '<sup>' + r.m[i] + '</sup>' : '')).join(' · ')}</td><td class="r">${r.trab != null ? hm(r.trab) : ''}</td>

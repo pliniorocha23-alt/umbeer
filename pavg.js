@@ -123,7 +123,7 @@
       ['Garrafeiras (inventário)', n0.format(tot('g600') + tot('g1l') + tot('g300')), `contagem 02.05.02 · ${mais(tot('g600') + tot('g1l') + tot('g300') - (G.g600.cheios + G.g1l.cheios + G.g300.cheios))}`],
       ['Garrafeiras cheias', n0.format(G.g600.cheios + G.g1l.cheios + G.g300.cheios), 'produto retornável na Grade Cora'],
       ['Barris (inventário)', n0.format(tot('b50') + tot('b30')), `${n0.format(G.b50.cheios + G.b30.cheios)} cheios na Grade · ${mais(tot('b50') + tot('b30') - (G.b50.cheios + G.b30.cheios))}`],
-      ['Paletes (inventário)', n0.format(tot('pal')), 'madeira'],
+      ['Paletes (inventário)', n0.format(tot('pal')), G.pal.saldo || G.pal.inv ? (diverge(G.pal.inv - G.pal.saldo) ? `sistema ${n0.format(G.pal.saldo)} · diferença ${n1.format(G.pal.inv - G.pal.saldo)}` : 'madeira · igual ao sistema') : 'madeira'],
       // cilindro de CO₂: só aparece quando o 02.05.02 traz o ativo (saldo ou contagem)
       ...(G.co2.inv || G.co2.saldo ? [['Cilindros CO₂ (inventário)', n0.format(tot('co2')), diverge(G.co2.inv - G.co2.saldo) ? `sistema ${n0.format(G.co2.saldo)} · diferença ${n1.format(G.co2.inv - G.co2.saldo)}` : '6 kg · igual ao sistema']] : [])
     ].map(([t, v, s]) => `<div class="kpi"><span class="kpi__label">${esc(t)}</span><strong class="kpi__value">${esc(v)}</strong><span class="kpi__sub">${esc(s)}</span></div>`).join('');

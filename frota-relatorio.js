@@ -61,9 +61,10 @@
     const col = (r, k) => { const i = idx[norm(COL[k])]; return i == null ? '' : (r[i] == null ? '' : r[i]); };
     const txt = (r, k) => String(col(r, k)).replace(/^'/, '').trim();
     const grupos = new Map();
-    let linhas = 0;
+    let linhas = 0, ignoradas = 0;
     for (let i = h + 1; i < matriz.length; i++) {
-      const r = matriz[i]; if (!r || !txt(r, 'num') || !txt(r, 'item')) continue;
+      const r = matriz[i]; if (!r || !r.some(v => String(v == null ? '' : v).trim() !== '')) continue;
+      if (!txt(r, 'num') || !txt(r, 'item')) { ignoradas++; continue; }
       linhas++;
       const dexec = dt(col(r, 'dexec')), k = txt(r, 'num') + '|' + dia(dexec);
       let c = grupos.get(k);
@@ -89,7 +90,7 @@
       c.seg = isNaN(seg) ? null : Math.round(seg); delete c.tempoTxt;
     });
     if (!lista.length) return { erro: 'O relatório não tem nenhuma linha de checklist.' };
-    return { checklists: lista, linhas };
+    return { checklists: lista, linhas, ignoradas, semData: lista.filter(c => !dia(c.dexec)).length };
   }
 
   // ---------- análise ----------
@@ -134,6 +135,15 @@
     return [...m.keys()].sort().map(d => { const A = analisar(m.get(d)); return { dia: d, n: m.get(d).length, problemas: A.problemas, conformidade: A.conformidade, naoLiberar: A.an.filter(a => a.resultado === 'Não liberar').length }; });
   }
 
-  const api = { ler, analisar, analisarUm, porDia, norm, dt, ehCritico, negativa, invertido, CHAVE };
+  // Resumo do que o envio vai guardar: novos × já existentes (mesma chave Número|dia), com avisos de leitura
+  function resumoEnvio(velhos, r) {
+    const ja = new Set(velhos.map(c => c.k)), atual = r.checklists.filter(c => ja.has(c.k)).length;
+    const aviso = [];
+    if (r.ignoradas) aviso.push(r.ignoradas + ' linha(s) sem Número ou Item foram ignoradas');
+    if (r.semData) aviso.push(r.semData + ' checklist(s) sem Data Execução não aparecem na tela');
+    return { novos: r.checklists.length - atual, atualizados: atual, aviso };
+  }
+
+  const api = { ler, resumoEnvio, analisar, analisarUm, porDia, norm, dt, ehCritico, negativa, invertido, CHAVE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FrotaRelatorio = api;
 })(typeof window !== 'undefined' ? window : globalThis);

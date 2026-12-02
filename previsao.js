@@ -62,18 +62,26 @@
     Object.entries(produtos).forEach(([cod, p]) => { if (p.dv) porDv[String(p.dv)] = cod; });
     const malha = {};
     let data = '';
+    // `datas` e `repetidas` só servem para avisar no upload: o arquivo usa a primeira "Data Puxada" como data da malha,
+    // mas todas as linhas entram; e produto + fábrica repetido vira duas linhas com a mesma chave nas cotas
+    const datas = new Set(), vistos = new Set();
+    let repetidas = 0;
     lines.slice(1).forEach(l => {
       const c = l.split(';');
       const dv = String(c[C.cod]).trim();
       if (!dv) return;
       const cod = porDv[dv] || dv.slice(0, -1);
+      const dt = String(c[C.data]).trim();
+      if (dt) datas.add(dt);
+      const chave = cod + '|' + nomeFabrica(String(c[C.fab]).trim());
+      if (vistos.has(chave)) repetidas++; else vistos.add(chave);
       (malha[cod] = malha[cod] || []).push({ fabrica: nomeFabrica(String(c[C.fab]).trim()), malhaUn: num(c[C.un]), malhaPl: num(c[C.pl]), pca: dv });
       data = data || String(c[C.data]).trim();
     });
     Object.values(malha).forEach(fs => fs.sort((a, b) => b.malhaPl - a.malhaPl));
     // A data vem no formato do sistema (mês/dia/ano)
     const [m, d, y] = data.split('/');
-    return { data: y ? `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}` : data, porCodigo: malha };
+    return { data: y ? `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}` : data, porCodigo: malha, datas: datas.size, repetidas };
   }
 
   // demanda: { porCodigo: { cod: { demandaDia, unidade, cortes, demanda } } } (do cora.js)

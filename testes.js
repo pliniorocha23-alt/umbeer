@@ -559,6 +559,16 @@
     igual([csv[0].charCodeAt(0), csv[1].startsWith('"Ana; ""Bia""";Motorista;Entrega;Consulta;;;Ativo')], [0xFEFF, true], 'BOM, ; e aspas escapadas');
   });
 
+  teste('Cadastro: escolher colunas (1ª sempre visível, exportação segue a tela)', () => {
+    const G = window.CadGente, d = G.DEF.colaboradores;
+    igual(G.visiveis(d, [2, 4]), [0, 1, 3, 5], 'esconde as marcadas');
+    igual(G.visiveis(d, [0, 1, 2, 3, 4, 5]), [0], 'nunca fica sem coluna');
+    igual(G.visiveis(d, null), [0, 1, 2, 3, 4, 5], 'sem escolha: todas');
+    const m = G.matrizLista(G.comColunas(d, [2, 4]), [{ nome: 'Ana', funcao: 'Motorista', area: 'Entrega', pontoBase: 'X', horarioEscala: '07:00 - 16:00', perfil: 'consulta', ativo: true }]);
+    igual(m, [['Nome', 'Função', 'Perfil de acesso', 'Horário', 'Situação'], ['Ana', 'Motorista', 'Consulta', '07:00 - 16:00', 'Ativo']], 'só as colunas visíveis + Situação');
+    igual(d.colunas.length, 6, 'definição original não muda');
+  });
+
   teste('Cadastro: capacidade em caixas e peso do veículo', comCadastroLimpo(() => {
     const t = window.Cadastro.tabela('veiculos');
     igual(t.salvar(Object.assign({}, VEIC, { capacidadeCaixas: '336', capacidadePeso: '8740' })), true, 'grava');

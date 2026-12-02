@@ -1015,6 +1015,15 @@ const t=[];if(sem.length)t.push('<b>'+sem.length+(sem.length===1?' mapa':' mapas
 if(rn.length)t.push('<b>Equipe em mais de um mapa:</b> '+rn.slice(0,3).map(esc).join('; ')+(rn.length>3?' e mais '+(rn.length-3):''));
 const b=document.createElement('div');b.className='banner';b.id='avEquipe';b.innerHTML=ico('alert')+'<span>'+t.join(' · ')+'. Confira antes de copiar a escala.</span>';
 const a=$('#avPlaca')||$('#avApoio');c.insertBefore(b,a?a.nextSibling:c.firstChild)}catch(e){}}})();
+/* aviso na Escala do dia: placa do mapa que não está em Cadastro › Veículos (só quando há veículos ativos cadastrados) */
+(function(){const _v=vEscala;vEscala=function(){_v.apply(this,arguments);try{if(ui.view!=='escala')return;const d=cur(),c=$('#content');if(!d||!c)return;
+const nP=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,''),cv=JSON.parse(localStorage.getItem('umbeer_cad_veiculos')||'null'),it=(cv&&Array.isArray(cv.itens)&&cv.itens)||[];
+const ok=new Set(it.filter(v=>v&&v.ativo!==false).map(v=>nP(v.placa)).filter(Boolean));if(!ok.size)return;
+const fora={};d.rows.filter(r=>!r.retira).forEach(r=>{const p=nP(r.placa);if(p&&!ok.has(p))(fora[p]=fora[p]||[]).push(r.mapa)});
+const ps=Object.keys(fora);if(!ps.length)return;
+const b=document.createElement('div');b.className='banner';b.id='avCadVeic';
+b.innerHTML=ico('alert')+'<span><b>Placa fora do Cadastro › Veículos (ativos):</b> '+ps.slice(0,3).map(p=>esc(p)+' (mapa '+fora[p].map(esc).join(', ')+')').join('; ')+(ps.length>3?' e mais '+(ps.length-3):'')+'. Cadastre ou ative o veículo.</span>';
+const a=$('#avEquipe')||$('#avPlaca')||$('#avApoio');c.insertBefore(b,a?a.nextSibling:c.firstChild)}catch(e){}}})();
 const rotuloJob=j=>j.n+(j.pages>1?` · parte ${j.p+1} de ${j.pages}`:'');
 const nomeJob=(j,base)=>`${base}-${slugP(j.n)}${j.pages>1?'-'+(j.p+1)+'de'+j.pages:''}.png`;
 async function copiarJob(j){const pr=renderJob(j);
