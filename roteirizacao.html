@@ -1549,6 +1549,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.76rem;">
             <span id="status-cora" style="color: var(--text-muted);">Aguardando arquivo…</span>
             <button type="button" class="btn-gc btn-subtle" style="padding: 0.2rem 0.5rem; font-size: 0.72rem;" onclick="document.getElementById('file-cora').click()">Novo</button>
+            <button type="button" class="btn-gc btn-subtle" id="btn-nuvem-cora" style="padding: 0.2rem 0.5rem; font-size: 0.72rem; white-space: nowrap;" onclick="carregarPedidosNuvem()">☁ Da nuvem</button>
           </div>
         </div>
 
@@ -1660,6 +1661,16 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             <label for="filtro-data" style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 2px;">Data de Entrega:</label>
             <select id="filtro-data" class="gc-select" onchange="renderizarAba1()">
               <option value="">Todas as datas</option>
+            </select>
+          </div>
+
+          <!-- Itinerário -->
+          <div>
+            <label for="filtro-itin" style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 2px;">Itinerário:</label>
+            <select id="filtro-itin" class="gc-select" onchange="renderizarAba1()">
+              <option value="">Todos</option>
+              <option value="sem">Sem itinerário (a roteirizar)</option>
+              <option value="com">Com itinerário</option>
             </select>
           </div>
 
@@ -2359,11 +2370,15 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
 
       state.coraRawRows = matrix;
 
-      const idxDesc = headers.findIndex(h => /desc|produto|material/.test(h));
+      let idxDesc = headers.findIndex(h => /desc.*(prod|material)/.test(h));
+      if (idxDesc < 0) idxDesc = headers.findIndex(h => /desc|produto|material/.test(h));
+      const idxItin = headers.findIndex(h => /^itinerario$/.test(h));
       const idxQtd = headers.findIndex(h => /qtde|quant|^qtd$/.test(h));
       const idxPeso = headers.findIndex(h => /peso/.test(h));
       const idxHl = headers.findIndex(h => /hl|hecto|volume/.test(h));
-      const idxDataEnt = headers.findIndex(h => /data.*entrega|^dtentrega|dt.*entrega|entrega/.test(h));
+      // Data de entrega efetiva (remarcada) quando o relatório trouxer as duas; senão, a primeira coluna de entrega
+      let idxDataEnt = headers.findIndex(h => /^dataentrega$/.test(h));
+      if (idxDataEnt < 0) idxDataEnt = headers.findIndex(h => /data.*entrega|^dtentrega|dt.*entrega|entrega/.test(h));
       const idxMun = headers.findIndex(h => /munic|cidade/.test(h));
       const idxCodCli = headers.findIndex(h => /cod.*clie|cgc|cnpj|^cliente$/.test(h));
       const idxRazao = headers.findIndex(h => /razao|nome|fantasia/.test(h));
@@ -2425,6 +2440,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           pesoKg: pesoItem,
           fontePeso,
           dataEntrega: dataEntFormatada,
+          itinerario: idxItin >= 0 ? String(row[idxItin] || '').trim() : '',
           situacao: sit,
           codCliente: codCli,
           razaoSocial: cliCad.razao || (idxRazao >= 0 ? row[idxRazao] : `Cliente ${codCli}`),
@@ -2658,6 +2674,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         lista = lista.filter(it => it.situacao.toUpperCase().includes('AGUARDANDO'));
       }
 
+      // 2b. Filtro Itinerário (relatório CORA com a coluna Itinerário)
+      const itinSel = document.getElementById('filtro-itin')?.value || '';
+      if (itinSel === 'sem') lista = lista.filter(it => !it.itinerario);
+      else if (itinSel === 'com') lista = lista.filter(it => it.itinerario);
+
       // 3. Visão Faturável Pós-Cortes
       if (state.visaoFaturavel && state.produtosCortadosSet.size > 0) {
         lista = lista.filter(it => !state.produtosCortadosSet.has(it.codProd));
@@ -2735,7 +2756,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
 
       // Contagem de filtros
       document.getElementById('info-contagem-filtros').textContent = 
-        `Base: ${fmtNum.format(state.pedidosProcessados.length)} registros · ${fmtNum.format(pedidosFiltrados.length)} após filtros`;
+        `Base: ${fmtNum.format(state.pedidosProcessados.length)} registros · ${fmtNum.format(pedidosFiltrados.length)} após filtros` +
+        (state.pedidosProcessados.some(it => it.itinerario) ? ` · ${fmtNum.format(pedidosFiltrados.filter(it => !it.itinerario).length)} sem itinerário` : '');
 
       // Cálculos dos KPIs
       const clientesUnicos = new Set();
@@ -3656,6 +3678,25 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       const file = event.target.files[0];
       if (!file) return;
       processarArquivoEntrada(file, tipo);
+    }
+
+    // Pedidos CORA enviados pelo computador da pasta (mesmo relatório da Puxada); exige o login do portal
+    async function carregarPedidosNuvem() {
+      const st = document.getElementById('status-cora');
+      showSpinner('Baixando pedidos da nuvem…');
+      try {
+        const r = await fetch('/api/dados?tipo=pedidos', { credentials: 'same-origin', cache: 'no-store' });
+        if (r.status === 404) throw new Error('ainda não há relatório de pedidos na nuvem');
+        if (r.status === 401) throw new Error('sessão expirada: entre de novo no portal');
+        if (!r.ok) throw new Error('falha ' + r.status);
+        const nome = decodeURIComponent(r.headers.get('X-Nome') || 'consulta-pedidos_CORA.csv');
+        const blob = await r.blob();
+        hideSpinner();
+        processarArquivoEntrada(new File([blob], nome, { type: 'text/csv' }), 'cora');
+      } catch (err) {
+        hideSpinner();
+        if (st) { st.textContent = '⚠️ Nuvem: ' + err.message; st.style.color = '#b3261e'; }
+      }
     }
 
     function processarArquivoEntrada(file, tipo) {
