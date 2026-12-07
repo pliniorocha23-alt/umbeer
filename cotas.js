@@ -146,9 +146,18 @@
     });
   }
 
+  // Edições valem só no dia em que foram feitas (a cota é do dia): a chave das linhas sem corte (produto + fábrica)
+  // se repete de um dia para o outro e levaria paletes, marcação e Nº do pedido de ontem para a cota de hoje.
+  const editDoDia = k => { const e = edits[k]; return e && e.em === hoje() ? e : null; };
+  function descartarAntigas() {
+    const antes = Object.keys(edits).length;
+    Object.keys(edits).forEach(k => { if (!editDoDia(k)) delete edits[k]; });
+    if (Object.keys(edits).length !== antes) save(EDITS_KEY, edits);
+  }
+
   // Linha final = sugestão + o que o usuário editou
   const valor = l => {
-    const e = edits[l.key] || {};
+    const e = editDoDia(l.key) || {};
     return {
       incluir: e.incluir !== undefined ? e.incluir : (l.origem === 'corte' || !corte),
       data: (e.data && OPCOES_DATA().includes(e.data) ? e.data : '') || $('cotaData').value || diaUtil(1),
@@ -339,6 +348,7 @@
 
   function iniciar() {
     if (!$('cotaRows')) return;
+    descartarAntigas();
     montarDataCota();
     $('cotaData').addEventListener('change', e => { dataManual = true; e.target.dataset.v = e.target.value; render(); });
     $('cotaCapacidade').addEventListener('change', () => atualizar(ultimaPrevisao, modo));
@@ -360,7 +370,7 @@
         : f === 'paletes' ? Math.max(0, Math.round(Number(e.target.value) || 0))
         : f === 'prioridade' || f === 'fab' ? Number(e.target.value) || ''
         : e.target.value.trim();
-      edits[k] = Object.assign({}, edits[k], { [f]: val });
+      edits[k] = Object.assign({}, editDoDia(k), { [f]: val, em: hoje() });
       save(EDITS_KEY, edits);
       render();
     });

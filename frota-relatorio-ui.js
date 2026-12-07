@@ -23,7 +23,7 @@
 .frl-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
 .frl-modal{position:fixed;inset:0;background:rgba(34,28,21,.35);display:flex;justify-content:flex-end;z-index:50}.frl-ficha{background:#faf6ee;width:min(520px,100%);height:100%;overflow:auto;padding:16px;box-sizing:border-box;font-family:Roboto,Arial,sans-serif;color:#221c15}
 .frl-ficha h2{font-family:Jost,Roboto,sans-serif;font-size:18px;margin:0 0 6px}.frl-ficha h4{margin:14px 0 4px;color:#7a5424;font-family:Jost,Roboto,sans-serif}.frl-ficha .it{padding:6px 0;border-top:1px solid #f1ebe0;font-size:14px}
-.frl-ficha button{font:inherit;padding:7px 12px;border-radius:6px;border:1px solid #b08240;background:#fff;color:#7a5424;cursor:pointer;margin-top:14px}`;
+.frl-ficha .hist{display:flex;gap:6px;justify-content:space-between;cursor:pointer}.frl-ficha .hist.atual{background:#f3ead9}.frl-ficha button{font:inherit;padding:7px 12px;border-radius:6px;border:1px solid #b08240;background:#fff;color:#7a5424;cursor:pointer;margin-top:14px}`;
 
   function carregar() { return Util.lerSalvo(FR.CHAVE, { v: 1, checklists: [] }, v => Util.objeto(v) && Array.isArray(v.checklists)); }
   function juntar(velhos, novos) { const m = new Map(velhos.map(c => [c.k, c])); novos.forEach(c => m.set(c.k, c)); return [...m.values()]; }
@@ -31,12 +31,12 @@
 
   function baixar(blob, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 
-  let estado = { dia: '', placa: '' };
+  let estado = { dia: '', placa: '' }, guardados = [];
 
   function montar() {
     if (!document.getElementById('frl-css')) { const s = document.createElement('style'); s.id = 'frl-css'; s.textContent = CSS; document.head.appendChild(s); }
     area.classList.add('frl');
-    const dado = carregar(), todos = dado.checklists;
+    const dado = carregar(), todos = dado.checklists; guardados = todos;
     const dias = [...new Set(todos.map(c => String(c.dexec).slice(0, 10)).filter(Boolean))].sort().reverse();
     if (estado.dia !== 'todas' && !dias.includes(estado.dia)) estado.dia = dias[0] || '';
     const doDia = estado.dia === 'todas' ? todos : todos.filter(c => String(c.dexec).slice(0, 10) === estado.dia);
@@ -48,7 +48,7 @@
       <label class="frl-btn prim">Enviar relatório (.xlsx)<input type="file" id="frlArq" accept=".xlsx" hidden></label>
       ${dias.length ? `<select id="frlDia" aria-label="Data do checklist">${dias.map(d => `<option value="${d}"${d === estado.dia ? ' selected' : ''}>${brData(d)}</option>`).join('')}<option value="todas"${estado.dia === 'todas' ? ' selected' : ''}>Todas as datas</option></select>
       <select id="frlPlaca" aria-label="Veículo"><option value="">Todos os veículos</option>${placas.map(p => `<option value="${esc(p)}"${p === estado.placa ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select>
-      <button id="frlExp">Exportar problemas (.xlsx)</button><button id="frlLimpa">Apagar dados</button>` : ''}
+      <button id="frlExp">Exportar problemas (.xlsx)</button><button id="frlExpV">Exportar por veículo (.xlsx)</button><button id="frlLimpa">Apagar dados</button>` : ''}
       <span class="frl-info">${dado.arquivo ? 'Último envio: ' + esc(dado.arquivo) + ' · ' + esc(brData(dado.atualizado)) : ''}</span></div><div id="frlMsg"></div>
       ${!todos.length ? '<div class="frl-msg">Envie o relatório de checklist (colunas: Número, Modelo Checklist, Placa, Item, Situação Item CheckList, Data Execução…). Cada envio soma ao que já está guardado; o mesmo checklist não duplica. Os dados ficam só neste navegador.</div>' : corpo(A, sel)}`;
     const msg = t => { area.querySelector('#frlMsg').innerHTML = `<div class="frl-msg${/^Não|Falt|erro/i.test(t) ? ' erro' : ''}">${esc(t)}</div>`; };
@@ -58,16 +58,18 @@
         msg('Lendo ' + f.name + '…');
         const r = FR.ler(await window.Xlsx.primeiraAba(await f.arrayBuffer()));
         if (r.erro) return msg(r.erro);
+        const res = FR.resumoEnvio(todos, r);
         const novo = { v: 1, checklists: juntar(todos, r.checklists), atualizado: new Date().toISOString(), arquivo: f.name };
         if (!Util.salvar(FR.CHAVE, novo)) return msg('Não foi possível gravar: armazenamento do navegador cheio. Use “Apagar dados” e envie de novo.');
         estado.dia = String(r.checklists.map(c => c.dexec).sort().pop()).slice(0, 10);
         montar();
-        area.querySelector('#frlMsg').innerHTML = `<div class="frl-msg">Relatório lido: ${r.checklists.length} checklist(s), ${r.linhas} linhas.</div>`;
+        area.querySelector('#frlMsg').innerHTML = `<div class="frl-msg">Relatório lido: ${res.novos} novo(s), ${res.atualizados} já guardado(s) e atualizado(s), ${r.linhas} linhas.${res.aviso.length ? ' Atenção: ' + esc(res.aviso.join('; ')) + '.' : ''}</div>`;
       } catch (err) { Util.falha('ler o relatório de checklist', err); msg('Não foi possível ler o arquivo. Confirme que é o .xlsx do relatório de checklist, sem alterar as colunas.'); }
     };
     const pl = area.querySelector('#frlPlaca'); if (pl) pl.onchange = e => { estado.placa = e.target.value; montar(); };
     const d = area.querySelector('#frlDia'); if (d) d.onchange = e => { estado.dia = e.target.value; montar(); };
     const x = area.querySelector('#frlExp'); if (x) x.onclick = () => exportar(A);
+    const xv = area.querySelector('#frlExpV'); if (xv) xv.onclick = () => { const M = FR.tabelaVeiculos(A.an); if (M.length > 1) baixar(window.Xlsx.criar(M, { aba: 'Por veículo', largura: 16 }), 'checklist-frota-veiculos-' + (estadoUmDia() ? estado.dia : 'todas') + (estado.placa ? '-' + estado.placa : '') + '.xlsx'); };
     const l = area.querySelector('#frlLimpa'); if (l) l.onclick = () => { if (confirm('Apagar todos os checklists guardados neste navegador?')) { Util.salvar(FR.CHAVE, { v: 1, checklists: [] }); estado.dia = ''; montar(); } };
     area.querySelectorAll('tr.cl').forEach(tr => { tr.onclick = () => ficha(A.an.find(a => a.c.k === tr.dataset.k)); });
   }
@@ -112,6 +114,7 @@
     an.forEach(a => { if (a.semOS.length) L.push(['aviso', plac(a) + ': ' + a.semOS.length + ' item(ns) não conforme(s) sem ordem de serviço: ' + a.semOS.map(p => p.i.item).join(', ') + '.']); });
     an.filter(a => a.rapido).forEach(a => L.push(['aviso', plac(a) + ': checklist de ' + a.c.n + ' itens feito em ' + dur(a.c.seg) + ' (' + a.segItem.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' s por item). Dá para vistoriar nesse tempo?']));
     an.forEach(a => a.inv.forEach(i => L.push(['info', plac(a) + ' · ' + i.item + ': marcado Não conforme com a observação “' + i.obs + '”. Se quer dizer que não há avaria, a marcação está invertida; esse item não entrou na contagem de problemas.'])));
+    if (estado.dia === 'todas') FR.reincidencias(sel).forEach(r => L.push([r.crit ? 'crit' : 'aviso', r.placa + ' · ' + r.item + ': problema em ' + r.dias.length + ' dias (' + r.dias.map(d => brData(d).slice(0, 5)).join(', ') + '). Foi corrigido?']));
     A.os.forEach(o => L.push(['info', 'OS ' + o.os + ' (' + o.placa + '): ' + o.status + ', ' + o.servicos.length + ' serviço(s)' + (o.aberta ? ', aberta em ' + brData(o.aberta) : '') + '.']));
     // cadastro
     const cad = cadastroPlacas(), ativos = cad.filter(v => v.ativo).map(v => v.placa);
@@ -124,7 +127,7 @@
 
   function ficha(a) {
     if (!a) return;
-    const c = a.c, w = document.createElement('div'); w.className = 'frl-modal';
+    const c = a.c, w = document.createElement('div'), hist = FR.historico(guardados, c.placa); w.className = 'frl-modal';
     const item = (p) => `<div class="it"><b>${esc(p.i.item)}</b>${p.crit ? ' ●' : ''} <span class="frl-info">· ${esc(p.i.grupo)}</span><br>${esc(p.tipo)}${p.i.obs ? ': “' + esc(p.i.obs) + '”' : ''}${p.i.os ? '<br>OS ' + esc(p.i.os) + ' · ' + esc([p.i.serv, p.i.stserv].filter(Boolean).join(' · ')) : (p.i.sit === 'nc' ? '<br><span style="color:#a86b00">Sem ordem de serviço</span>' : '')}</div>`;
     w.innerHTML = `<div class="frl-ficha"><h2>${esc(c.placa)} · ${esc(c.modv)}</h2>
       <div class="frl-info">${esc(MODELO(c.modelo))} nº ${esc(c.num)} · executor ${esc(c.exec)}<br>Feito em ${esc(brData(c.dexec))} (início ${esc(brData(c.ini).slice(11))}, fim ${esc(brData(c.fim).slice(11))}, ${dur(c.seg)})${c.emissao ? '<br>Emitido em ' + esc(brData(c.emissao)) : ''}<br>Relatório: ${esc(c.status)}</div>
@@ -132,9 +135,11 @@
       ${a.problemas.length ? '<h4>Problemas</h4>' + a.problemas.map(item).join('') : '<div class="frl-info" style="margin-top:8px">Nenhum problema.</div>'}
       ${a.inv.length ? '<h4>Confirmar marcação</h4>' + a.inv.map(i => `<div class="it"><b>${esc(i.item)}</b>: Não conforme com “${esc(i.obs)}”</div>`).join('') : ''}
       ${c.itens.filter(i => i.aval).length ? '<h4>Avaliações</h4>' + c.itens.filter(i => i.aval).map(i => `<div class="it">${esc(i.item)}: ${esc(i.aval)}</div>`).join('') : ''}
+      ${hist.length > 1 ? `<h4>Histórico da placa (${hist.length})</h4>` + hist.slice(0, 15).map(h => `<div class="it hist${h.k === c.k ? ' atual' : ''}" data-k="${esc(h.k)}"><span>${esc(brData(h.dexec).slice(0, 10))} · ${esc(MODELO(h.modelo).replace(/^Checklist /, ''))}</span><span>${h.problemas} probl. · <b style="color:${COR[h.resultado]}">${h.resultado}</b></span></div>`).join('') + (hist.length > 15 ? '<div class="frl-info">Mostrando os 15 mais recentes.</div>' : '') : ''}
       <button id="frlFecha">Fechar</button></div>`;
     document.body.appendChild(w);
     w.onclick = e => { if (e.target === w) w.remove(); }; w.querySelector('#frlFecha').onclick = () => w.remove();
+    w.querySelectorAll('.hist').forEach(d => { d.onclick = () => { const o = guardados.find(x => x.k === d.dataset.k); if (o && o.k !== c.k) { w.remove(); ficha(FR.analisarUm(o)); } }; });
   }
 
   function exportar(A) {

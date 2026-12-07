@@ -143,7 +143,7 @@
     const semanas = new Map();
     const tot = { folgas: 0, folgasMin: 0, folgasSemSaldo: 0, folgasSemSaldoColab: new Set(), faltas: 0, faltasMin: 0, faltasMassa: 0, faltasMassaMin: 0, extrasMin: 0, atrasoMin: 0 };
     const satDia = {}, cargoManual = {}, cargoImpar = {};
-    const cf = { dia10: 0, dia10Sab: 0, dia12: 0, diasTrab: 0, intCurto: 0, semInt: 0, impar: 0, ij: 0, ijErro: 0, ijPares: 0, manual: 0, marcas: 0, satHoras: 0 };
+    const cf = { dia10: 0, dia10Sab: 0, dia12: 0, diasTrab: 0, intCurto: 0, semInt: 0, impar: 0, ij: 0, ijErro: 0, ijImpar: 0, ijPares: 0, manual: 0, marcas: 0, satHoras: 0 };
 
     const indCad = window.CadPonto ? CadPonto.indice() : null;   // Cadastro de Colaboradores (C3.3): só preenche cargo/área que o ponto não trouxe
     porColab.forEach((rows, n) => {
@@ -160,7 +160,7 @@
         const p = comSaldo[0], u = comSaldo[comSaldo.length - 1];
         c.saldoIni = p.s - (p.b || 0); c.saldo = u.s;
       }
-      let saldoAntes = c.saldoIni, seq = 0;
+      let saldoAntes = c.saldoIni, seq = 0, ultTrab = null;   // ultTrab: último dia trabalhado (a sequência só continua se o dia seguinte existir no arquivo)
       rows.forEach((r, i) => {
         const b = r.b || 0;
         const semana = r.t - ((r.w + 6) % 7);                 // segunda-feira da semana
@@ -210,13 +210,17 @@
               const noturna = r.ps != null && r.pv > 0 && r.ps + r.pv + 120 >= 1440;
               const erro = virou && (gap < 120 || (r.ps != null && !noturna));
               if (erro) { prox.fIjErro = true; cf.ijErro++; }
-              ijLista.push({ n, nome: c.nome, cargo: c.cargo, area: c.area, t: r.t, sai, ent: prox.p[0], gap, erro,
-                obs: erro ? `Saída às ${hh(sai)} depois da meia-noite${noturna || r.ps == null ? '' : ' em escala diurna'}${gap < 120 ? ', colada na entrada seguinte' : ''}: conferir a batida` : '' });
+              // número ímpar de marcações na véspera: a última marcação pode não ser a saída (batida faltando), então o descanso é estimado
+              const imp = r.p.length % 2 === 1;
+              if (imp) { prox.fIjImpar = true; cf.ijImpar++; }
+              ijLista.push({ n, nome: c.nome, cargo: c.cargo, area: c.area, t: r.t, sai, ent: prox.p[0], gap, erro, imp,
+                obs: [erro ? `Saída às ${hh(sai)} depois da meia-noite${noturna || r.ps == null ? '' : ' em escala diurna'}${gap < 120 ? ', colada na entrada seguinte' : ''}: conferir a batida` : '',
+                  imp ? `Véspera com ${r.p.length} ${r.p.length === 1 ? 'marcação' : 'marcações'} (batida faltando): descanso estimado pela última marcação, conferir` : ''].filter(Boolean).join(' · ') });
               alertas.push({ n, nome: c.nome, area: c.area, cargo: c.cargo, t: prox.t, w: prox.w, k: 'ij', sev: 'media', rn: REGRAS.ij.nome, det: `${hm(gap)} de descanso (saída ${hh(r.p[r.p.length - 1])} → entrada ${hh(prox.p[0])})` });
               c.susp.media++;
             }
           }
-          seq++; if (seq > c.seq) c.seq = seq;
+          seq = (ultTrab === r.t - 1 ? seq : 0) + 1; ultTrab = r.t; if (seq > c.seq) c.seq = seq;
         } else seq = 0;
         if (r.k === 'banco') {
           c.folgas++; c.folgasMin += b; sm.folga += b; tot.folgas++; tot.folgasMin += b;
@@ -287,8 +291,16 @@
     const { tot, cf } = a; const L = [];
     const nTop = Math.min(10, a.negOrd.length);
     const topSoma = a.negOrd.slice(0, nTop).reduce((s, c) => s + c.saldo, 0);
-    L.push(['alta', 'Banco estruturalmente negativo',
-      `${a.neg.length} de ${a.cb.length} colaboradores (${pct(a.neg.length, a.cb.length)}) estão com saldo negativo, somando <b>${horas(a.somaNeg)}</b>, contra ${horas(a.somaPos)} a favor de quem está positivo. O período em si foi quase neutro (${horas(a.varPeriodo)}): o problema é o estoque acumulado, não o mês.`]);
+    // o título e o texto seguem os números: só é "estruturalmente negativo" se o saldo líquido for negativo ou metade do time dever horas
+    const negEstr = a.liquido < 0 || a.neg.length * 2 >= a.cb.length;
+    const neutro = Math.abs(a.varPeriodo) <= Math.max(60, Math.abs(a.liquido) * 0.1);   // variação até 1 h ou 10% do saldo líquido
+    const txtPer = neutro ? `O período em si foi quase neutro (${horas(a.varPeriodo)})${negEstr ? ': o problema é o estoque acumulado, não o mês' : ''}.`
+      : a.varPeriodo < 0 ? `No período o banco do time caiu ${horas(-a.varPeriodo)}: o negativo está crescendo agora, não é só saldo antigo.`
+      : `No período o banco do time subiu ${horas(a.varPeriodo)}.`;
+    if (a.cb.length) L.push(negEstr ? ['alta', 'Banco estruturalmente negativo',
+      `${a.neg.length} de ${a.cb.length} colaboradores (${pct(a.neg.length, a.cb.length)}) estão com saldo negativo, somando <b>${horas(a.somaNeg)}</b>, contra ${horas(a.somaPos)} a favor de quem está positivo. ${txtPer}`]
+      : ['info', 'Saldo do time',
+      `Saldo líquido positivo: ${a.pos.length} de ${a.cb.length} colaboradores com horas a favor (${horas(a.somaPos)}) e ${a.neg.length} com saldo negativo (${horas(a.somaNeg)}). ${txtPer}`]);
     if (a.negOrd.length) L.push(['alta', 'Poucos casos concentram o rombo',
       `Os ${nTop} maiores saldos negativos respondem por ${pct(topSoma, a.somaNeg)} do total negativo. ${a.cb.filter(c => c.saldo <= -100 * 60).length} colaboradores estão abaixo de -100 h e ${a.cb.filter(c => c.saldo <= -300 * 60).length} abaixo de -300 h, o que não se recupera com compensação normal; vale checar se é saldo herdado, erro de cadastro ou falta lançada no banco.`]);
     if (tot.folgas) L.push(['alta', 'Folgas concedidas sem saldo',
@@ -358,7 +370,7 @@
       ['Jornada acima de 10 h', cf.dia10, `${pct(cf.dia10, cf.diasTrab)} dos dias trabalhados`, por('dia10'), c => c.dia10 + ' dias'],
       ['Sem marcação de intervalo (> 6 h)', cf.semInt, 'só entrada e saída', por('semInt'), c => c.semInt + ' dias'],
       ['Intervalo menor que 1 h', cf.intCurto, 'jornadas com 4 marcações', por('intCurto'), c => c.intCurto + ' dias'],
-      ['Interjornada <11h', cf.ij, `${pct(cf.ij, cf.ijPares)} dos pares de dias seguidos` + (cf.ijErro ? ` · ${cf.ijErro} com provável erro de marcação` : ''), por('ij'), c => c.ij + ' vezes',
+      ['Interjornada <11h', cf.ij, `${pct(cf.ij, cf.ijPares)} dos pares de dias seguidos` + (cf.ijErro ? ` · ${cf.ijErro} com provável erro de marcação` : '') + (cf.ijImpar ? ` · ${cf.ijImpar} com batida faltando na véspera` : ''), por('ij'), c => c.ij + ' vezes',
         cf.ij ? '<button class="btn btn--outline btn--small" type="button" data-bh-exportar-ij style="margin-top:8px">Exportar lista</button>' : ''],
       ['Marcações incompletas', cf.impar, 'dia com batida faltando', por('impar'), c => c.impar + ' dias'],
       ['Mais de 50% de marcações M/I', cf.manualColab, 'colaboradores', colabs.filter(c => c.marcas && c.pctManual > .5).sort((x, y) => y.manuais - x.manuais), c => Math.round(c.pctManual * 100) + '%']
@@ -371,10 +383,10 @@
   function exportarInterjornada() {
     const a = analise;
     if (!a || !a.ijLista.length || !window.Xlsx || !window.Xlsx.criar) return;
-    const cab = ['Colaborador', 'Cargo', 'Área', 'Dia da saída', 'Saída', 'Dia da entrada', 'Entrada', 'Descanso (h:mm)', 'Faltou para 11 h', 'Provável erro de marcação', 'Observação'];
+    const cab = ['Colaborador', 'Cargo', 'Área', 'Dia da saída', 'Saída', 'Dia da entrada', 'Entrada', 'Descanso (h:mm)', 'Faltou para 11 h', 'Provável erro de marcação', 'Véspera com batida faltando', 'Observação'];
     const linhas = [...a.ijLista].sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR') || x.t - y.t).map(x => {
       const dSai = x.t + Math.floor(x.sai / 1440);       // saída depois da meia-noite pertence ao dia seguinte
-      return [x.nome, x.cargo, x.area, dataBrAno(dSai), hh(x.sai), dataBrAno(x.t + 1), hh(x.ent), hm(x.gap), hm(LIM.interjornada - x.gap), x.erro ? 'Sim' : '', x.obs];
+      return [x.nome, x.cargo, x.area, dataBrAno(dSai), hh(x.sai), dataBrAno(x.t + 1), hh(x.ent), hm(x.gap), hm(LIM.interjornada - x.gap), x.erro ? 'Sim' : '', x.imp ? 'Sim' : '', x.obs];
     });
     const url = URL.createObjectURL(window.Xlsx.criar([cab, ...linhas], { aba: 'Interjornada', largura: 22 }));
     const link = document.createElement('a');
@@ -460,14 +472,33 @@
     return analise.colabs.filter(c => (!est.area || c.area === est.area) && (!est.situacao || c.situacao === est.situacao) &&
       (!b || norm(c.nome + c.cargo + c.area).includes(b)));
   }
-  function montarTabela() {
-    if (!analise) return;
+  function ordenados() {                              // linhas da tabela: filtros e ordem atuais
     const { key, dir } = est.ordem;
-    const lista = filtrados().sort((x, y) => {
+    return filtrados().sort((x, y) => {
       const a = x[key], b = y[key];
       if (a == null && b == null) return 0; if (a == null) return 1; if (b == null) return -1;
       return (typeof a === 'string' ? a.localeCompare(b, 'pt-BR') : a - b) * dir;
     });
+  }
+  // Planilha da tabela de colaboradores como está na tela (gerada no navegador, nada é enviado para fora)
+  function exportarColabs() {
+    if (!analise || !window.Xlsx || !window.Xlsx.criar) return;
+    const L = ordenados();
+    if (!L.length) return;
+    const cab = COLS.map(c => c[1]);
+    const linhas = L.map(c => [c.nome, c.cargo, c.area, hm(c.saldoIni), hm(c.cred), hm(c.folgasMin), hm(c.faltasMin), hm(c.saldo), hm(c.var),
+      c.dia10 || '', c.ij || '', c.suspeitas || '', c.marcas ? Math.round(c.pctManual * 100) + '%' : '–', SIT[c.situacao][0]]);
+    const url = URL.createObjectURL(window.Xlsx.criar([cab, ...linhas], { aba: 'Colaboradores', largura: 18 }));
+    const link = document.createElement('a');
+    link.href = url; link.download = `banco_horas_colaboradores_${dataBr(analise.ini).replace('/', '')}-${dataBr(analise.fim).replace('/', '')}.xlsx`;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function montarTabela() {
+    if (!analise) return;
+    const { key, dir } = est.ordem;
+    const lista = ordenados();
+    $('bhColabExportar').disabled = !lista.length;
     $('bhHead').innerHTML = COLS.map(([k, t, , al]) =>
       `<th class="${al === 'r' ? 'r' : ''}" data-k="${k}" aria-sort="${k === key ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${t}<span class="sort"></span></th>`).join('');
     $('bhRows').innerHTML = lista.length ? lista.map(c =>
@@ -496,7 +527,7 @@
       `<span>Saldo início <b>${hm(c.saldoIni)}</b></span><span>Extras <b class="bh-pos">${hm(c.cred)}</b></span><span>Folgas banco <b class="bh-neg">${hm(c.folgasMin)}</b></span>` +
       `<span>Faltas <b class="bh-neg">${hm(c.faltasMin)}</b></span><span>Saldo atual <b class="${cls(c.saldo)}">${hm(c.saldo)}</b></span>`;
     $('bhDlgRows').innerHTML = c.rows.map(r => {
-      const alertas = [r.f10 ? '>10 h' : '', r.fInt ? 'intervalo <1 h' : '', r.fSemInt ? 'sem intervalo' : '', r.fIj ? '<11 h entre jornadas' + (r.fIjErro ? ' (conferir saída da véspera)' : '') : '', r.semSaldo ? 'sem saldo' : ''].filter(Boolean);
+      const alertas = [r.f10 ? '>10 h' : '', r.fInt ? 'intervalo <1 h' : '', r.fSemInt ? 'sem intervalo' : '', r.fIj ? '<11 h entre jornadas' + (r.fIjErro ? ' (conferir saída da véspera)' : r.fIjImpar ? ' (véspera com batida faltando)' : '') : '', r.semSaldo ? 'sem saldo' : ''].filter(Boolean);
       const susp = (r.al || []).filter(x => x.sev !== 'baixa').map(x => `<span class="bh-chip ${SEV[x.sev][1]}" title="Possível marcação errada">⚠ ${x.nome}</span>`).join(' ');
       return `<tr><td>${dataBr(r.t)} <small>${DOW[r.w]}</small></td><td>${TIPO[r.k]}${r.k === 'falta' && analise.diasMassa.includes(r.t) ? ' <small>(lote)</small>' : ''}</td>
         <td>${r.p.map((x, i) => hh(x) + (r.m[i] && r.m[i] !== 'C' ? '<sup>' + r.m[i] + '</sup>' : '')).join(' · ')}</td><td class="r">${r.trab != null ? hm(r.trab) : ''}</td>
@@ -553,6 +584,7 @@
   $('bhAlertaRegraSel').addEventListener('change', e => { est.regra = e.target.value; montarAlertaTabela(); });
   $('bhAlertaSevSel').addEventListener('change', e => { est.sevAl = e.target.value; montarAlertaTabela(); });
   $('bhAlertaExportar').addEventListener('click', exportarSuspeitas);
+  $('bhColabExportar').addEventListener('click', exportarColabs);
   $('bhUltimo').addEventListener('change', e => { est.incluirUltimo = e.target.checked; renderTudo(); });
   $('btnBhLimpar').addEventListener('click', () => {
     dados = null; try { localStorage.removeItem(KEY); } catch (e) { window.Util.falha('apagar o banco de horas salvo', e); }
@@ -585,7 +617,8 @@
       criticos: analise.colabs.filter(c => c.situacao === 'critico').length,
       negativos: analise.neg.length, quadro: analise.quadro,
       suspeitas: analise.alertas.filter(x => x.sev !== 'baixa').length,
-      colabSuspeitas: analise.colabs.filter(c => c.suspeitas > 0).length
+      colabSuspeitas: analise.colabs.filter(c => c.suspeitas > 0).length,
+      semCadastro: window.CadPonto ? analise.colabs.filter(c => !c.cadastrado).length : null
     }
   };
 })();

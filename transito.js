@@ -291,7 +291,8 @@
   function paraEstoque(ate) {
     const out = {};
     if (!dados || !INCLUI[ate]) return out;
-    const produtos = window.PRODUTOS || {};
+    // paletização igual à da aba Estoque: a do Cadastro de Produtos quando preenchida, senão a da base
+    const produtos = window.CadLigacao ? window.CadLigacao.produtos() : window.PRODUTOS || {};
     dados.itens.filter(it => ativo(it) && it.promax && INCLUI[ate].includes(situacao(it.data))).forEach(it => {
       const porPalete = (produtos[it.promax] || {}).paletes;
       const q = porPalete > 0 && it.pl > 0 ? it.pl * porPalete : it.sku;

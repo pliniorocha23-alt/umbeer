@@ -18,6 +18,35 @@
     return s || '';
   }
 
+  // Frota: checklists de hoje no relatório guardado (leitura da análise de frota-relatorio.js; nada é recalculado aqui)
+  function avisoFrota() {
+    const FR = window.FrotaRelatorio;
+    if (!FR || !window.Util || !Util.lerSalvo) return '';
+    let dado;
+    try { dado = Util.lerSalvo(FR.CHAVE, { v: 1, checklists: [] }, v => Util.objeto(v) && Array.isArray(v.checklists)); } catch (e) { return ''; }
+    const todos = dado.checklists || [];
+    if (!todos.length) return '';
+    const d = new Date(), p2 = n => String(n).padStart(2, '0');
+    const hojeIso = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const doDia = todos.filter(c => String(c.dexec).slice(0, 10) === hojeIso);
+    const link = ' <a href="#frota-checklist">abrir</a>';
+    if (!doDia.length) {
+      const ult = todos.map(c => String(c.dexec).slice(0, 10)).filter(Boolean).sort().pop() || '';
+      const br = ult ? `${ult.slice(8, 10)}/${ult.slice(5, 7)}` : '';
+      return `<div class="ini-aviso"><b>Frota:</b> nenhum checklist de hoje no relatório${br ? ` (o último é de ${esc(br)})` : ''}.${link}</div>`;
+    }
+    const an = FR.analisar(doDia).an, nl = an.filter(a => a.resultado === 'Não liberar');
+    const placas = [...new Set(nl.map(a => a.c.placa))].join(', ');
+    return `<div class="ini-aviso${nl.length ? ' ini-aviso--neg' : ''}"><b>Frota:</b> ${doDia.length} checklist${doDia.length === 1 ? '' : 's'} de hoje${nl.length ? ` · <b class="ini-neg">não liberar: ${esc(placas)}</b>` : ' · nenhum veículo para não liberar'}.${link}</div>`;
+  }
+
+  // Cadastro: pessoas do relatório do ponto que não estão no Cadastro de Colaboradores (só leitura do resumo do Banco de Horas)
+  function avisoCadastro(bh) {
+    if (!bh || bh.semCadastro == null || !bh.semCadastro) return '';
+    const n = bh.semCadastro;
+    return `<div class="ini-aviso"><b>Cadastro:</b> ${n} ${n === 1 ? 'pessoa do ponto sem cadastro' : 'pessoas do ponto sem cadastro'} de ${bh.quadro}. <a href="#banco-horas">cadastrar</a></div>`;
+  }
+
   function render(ctx) {
     const box = $('inicioConteudo');
     if (!box) return;
@@ -72,6 +101,9 @@
         <div><span class="ini-rot">Cota no Teams</span><b class="ini-data">até 09h30</b></div>
       </div>
       ${pend.length ? `<div class="ini-aviso"><b>Pendências:</b> ${pend.map(([k, t]) => `${esc(t)} <a href="#puxada" data-aba="estoque" data-upload="${k}">enviar</a>`).join(' · ')}</div>` : ''}
+      ${avisoFrota()}
+      ${avisoCadastro(bh)}
+      ${window.CadPainel ? window.CadPainel.html(ctx) : ''}
       <div class="ini-grade">
         <section class="ini-bloco"><h3>Bases do dia</h3><ul class="ini-lista">${linhasBases}</ul></section>
         <section class="ini-bloco"><h3>Cota por fábrica</h3><ul class="ini-lista">${fabs}</ul>

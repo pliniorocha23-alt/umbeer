@@ -61,9 +61,10 @@
     const col = (r, k) => { const i = idx[norm(COL[k])]; return i == null ? '' : (r[i] == null ? '' : r[i]); };
     const txt = (r, k) => String(col(r, k)).replace(/^'/, '').trim();
     const grupos = new Map();
-    let linhas = 0;
+    let linhas = 0, ignoradas = 0;
     for (let i = h + 1; i < matriz.length; i++) {
-      const r = matriz[i]; if (!r || !txt(r, 'num') || !txt(r, 'item')) continue;
+      const r = matriz[i]; if (!r || !r.some(v => String(v == null ? '' : v).trim() !== '')) continue;
+      if (!txt(r, 'num') || !txt(r, 'item')) { ignoradas++; continue; }
       linhas++;
       const dexec = dt(col(r, 'dexec')), k = txt(r, 'num') + '|' + dia(dexec);
       let c = grupos.get(k);
@@ -89,7 +90,7 @@
       c.seg = isNaN(seg) ? null : Math.round(seg); delete c.tempoTxt;
     });
     if (!lista.length) return { erro: 'O relatório não tem nenhuma linha de checklist.' };
-    return { checklists: lista, linhas };
+    return { checklists: lista, linhas, ignoradas, semData: lista.filter(c => !dia(c.dexec)).length };
   }
 
   // ---------- análise ----------
@@ -134,6 +135,43 @@
     return [...m.keys()].sort().map(d => { const A = analisar(m.get(d)); return { dia: d, n: m.get(d).length, problemas: A.problemas, conformidade: A.conformidade, naoLiberar: A.an.filter(a => a.resultado === 'Não liberar').length }; });
   }
 
-  const api = { ler, analisar, analisarUm, porDia, norm, dt, ehCritico, negativa, invertido, CHAVE };
+  // Reincidência: mesma placa com o mesmo item em problema em 2 ou mais dias diferentes (crítico e mais dias primeiro)
+  function reincidencias(lista) {
+    const m = new Map();
+    lista.forEach(c => { const d = dia(c.dexec); if (!d) return; analisarUm(c).problemas.forEach(p => {
+      const k = c.placa + '|' + norm(p.i.item); const x = m.get(k) || { placa: c.placa, item: p.i.item, crit: p.crit, dias: new Set() }; x.dias.add(d); m.set(k, x); }); });
+    return [...m.values()].filter(x => x.dias.size >= 2).map(x => ({ placa: x.placa, item: x.item, crit: x.crit, dias: [...x.dias].sort() }))
+      .sort((a, b) => b.crit - a.crit || b.dias.length - a.dias.length || a.placa.localeCompare(b.placa));
+  }
+
+  // Histórico de uma placa: todos os checklists guardados, do mais novo para o mais antigo
+  function historico(lista, placa) {
+    return lista.filter(c => c.placa === placa).map(analisarUm).sort((a, b) => String(b.c.dexec).localeCompare(String(a.c.dexec)))
+      .map(a => ({ k: a.c.k, dexec: a.c.dexec, num: a.c.num, modelo: a.c.modelo, exec: a.c.exec, problemas: a.problemas.length, criticos: a.criticos.length, conf: a.conf, resultado: a.resultado }));
+  }
+
+  // Resumo por veículo para exportar (.xlsx): uma linha por checklist, na mesma ordem da tela (Não liberar primeiro)
+  const ORDEM_RES = { 'Não liberar': 0, 'Liberar com ressalva': 1, 'Liberado': 2 };
+  function tabelaVeiculos(an) {
+    const M = [['Data', 'Placa', 'Veículo', 'Checklist', 'Checklist nº', 'Executor', 'Duração (min)', 'Itens avaliados', 'Problemas', 'Críticos', 'Sem OS', 'Conformidade (%)', 'Relatório', 'Análise do portal', 'OS']];
+    [...an].sort((a, b) => ORDEM_RES[a.resultado] - ORDEM_RES[b.resultado] || a.c.placa.localeCompare(b.c.placa) || String(a.c.dexec).localeCompare(String(b.c.dexec))).forEach(a => {
+      const c = a.c, d = dia(c.dexec).split('-').reverse().join('/');
+      M.push([d, c.placa, [c.fab, c.modv].filter(Boolean).join(' '), c.modelo, c.num, c.exec, c.seg == null ? '' : Math.round(c.seg / 6) / 10, c.n - c.nNA,
+        a.problemas.length, a.criticos.length, a.semOS.length, a.conf == null ? '' : Math.round(a.conf * 1000) / 10, c.status, a.resultado,
+        [...new Set(c.itens.filter(i => i.os).map(i => i.os))].join(', ')]);
+    });
+    return M;
+  }
+
+  // Resumo do que o envio vai guardar: novos × já existentes (mesma chave Número|dia), com avisos de leitura
+  function resumoEnvio(velhos, r) {
+    const ja = new Set(velhos.map(c => c.k)), atual = r.checklists.filter(c => ja.has(c.k)).length;
+    const aviso = [];
+    if (r.ignoradas) aviso.push(r.ignoradas + ' linha(s) sem Número ou Item foram ignoradas');
+    if (r.semData) aviso.push(r.semData + ' checklist(s) sem Data Execução não aparecem na tela');
+    return { novos: r.checklists.length - atual, atualizados: atual, aviso };
+  }
+
+  const api = { ler, resumoEnvio, analisar, analisarUm, porDia, reincidencias, historico, tabelaVeiculos, norm, dt, ehCritico, negativa, invertido, CHAVE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FrotaRelatorio = api;
 })(typeof window !== 'undefined' ? window : globalThis);

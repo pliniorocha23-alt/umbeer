@@ -573,6 +573,9 @@ function openPicker(i,f){const d=cur(),r=d.rows[i],isM=f==='mot',src=isM?db.mot:
 const used={};d.rows.forEach((x,k)=>{if(isM){if(x.mot)used[x.mot]=x.mapa}else{if(x.a1)used[x.a1]=x.mapa;if(x.a2)used[x.a2]=x.mapa}});
 const fk=isM?'m':'a',hoje=ui.day?isoOf(ui.day):'';let all0=Object.entries(src).map(([k,v])=>({cod:k,nome:v[0],ativo:typeof sitEf==='function'?sitEf(fk,v[0],v[1]):v[1],lic:typeof afastEm==='function'&&hoje?afastEm(fk,v[0],hoje):null}));
 if(!isM&&typeof diaristasAtivos==='function'){const ja=new Set(all0.map(p=>norm(p.nome)));diaristasAtivos().forEach(n=>{if(!ja.has(norm(n)))all0.push({cod:'',nome:n,ativo:true,diar:true})})}
+/* colaboradores ativos do Cadastro com função de motorista/ajudante que não vieram das rotinas 47/48 (compara o nome sem acento nem caixa) */
+try{const nN=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(),cc=JSON.parse(localStorage.getItem('umbeer_cad_colaboradores')||'null'),ja=new Set(all0.map(p=>nN(p.nome))),re=isM?/motor/:/ajud/;
+((cc&&Array.isArray(cc.itens)&&cc.itens)||[]).forEach(x=>{if(!x||x.ativo===false||!re.test(nN(x.funcao)))return;const k=nN(x.nome);if(!k||ja.has(k))return;ja.add(k);all0.push({cod:'',nome:String(x.nome).replace(/\s+/g,' ').trim().toUpperCase(),ativo:true,cad:String(x.funcao||'').trim()})})}catch(e){}
 all0.sort((a,b)=>a.nome<b.nome?-1:1);
 const root=$('#modalRoot');
 root.innerHTML=`<div class="overlay" id="ov"><div class="modal" role="dialog" aria-label="Escolher ${lab}"><div class="mh"><div><h2>${lab}</h2><small>Mapa ${esc(r.mapa)} · ${esc(r.placa)}</small></div><button class="ibtn" id="pX" aria-label="Fechar">${ico('x')}</button></div>
@@ -581,7 +584,7 @@ root.innerHTML=`<div class="overlay" id="ov"><div class="modal" role="dialog" ar
 const close=()=>{root.innerHTML=''},choose=n=>{r[f]=n;if(isM){const e=Object.entries(db.mot).find(([k,v])=>v[0]===n);r.cod=e?+e[0]:'';r.sgDone=false;if(r.sg)r.sg.a1=r.sg.a2=false}else if(r.sg)r.sg[f]=false;save();close();shell()};
 const draw=()=>{const q=$('#pQ').value.trim().toLowerCase();const all=all0.filter(p=>p.ativo||ui.inat);let l=all.filter(p=>!q||p.nome.toLowerCase().includes(q)||p.cod.includes(q));
 l.sort((a,b)=>(used[a.nome]?1:0)-(used[b.nome]?1:0));
-$('#pL').innerHTML=l.slice(0,300).map(p=>`<button class="pi ${used[p.nome]&&used[p.nome]!==r.mapa?'used':''} ${p.diar?'diar':''} ${p.lic?'lic':''}" data-n="${esc(p.nome)}">${avt(p.nome)}<span class="nm">${esc(p.diar?tc(p.nome):p.cod+' - '+tc(p.nome))}<small>${p.diar?'Diarista · ':''}${p.lic?'Em licença · '+esc(licRotulo(p.lic)):(p.ativo?'Ativo':'Inativo')}${used[p.nome]?(used[p.nome]===r.mapa?' · neste mapa':' · já no mapa '+esc(used[p.nome])):''}</small></span></button>`).join('')+
+$('#pL').innerHTML=l.slice(0,300).map(p=>`<button class="pi ${used[p.nome]&&used[p.nome]!==r.mapa?'used':''} ${p.diar?'diar':''} ${p.lic?'lic':''}" data-n="${esc(p.nome)}">${avt(p.nome)}<span class="nm">${esc(p.diar||p.cad?tc(p.nome):p.cod+' - '+tc(p.nome))}<small>${p.diar?'Diarista · ':''}${p.cad?'Cadastro · '+esc(p.cad)+' · ':''}${p.lic?'Em licença · '+esc(licRotulo(p.lic)):(p.ativo?'Ativo':'Inativo')}${used[p.nome]?(used[p.nome]===r.mapa?' · neste mapa':' · já no mapa '+esc(used[p.nome])):''}</small></span></button>`).join('')+
 (q&&!all0.some(p=>p.nome.toLowerCase()===q)?`<button class="pi" data-n="${esc($('#pQ').value.trim().toUpperCase())}"><span class="av add">${ico('plus')}</span><span class="nm">Usar “${esc($('#pQ').value.trim())}”<small>nome digitado, fora da lista</small></span></button>`:'')||'<div class="empty">Nenhuma pessoa ativa encontrada.</div>';
 $('#pL').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>choose(b.dataset.n))};
 $('#pQ').oninput=draw;$('#pI').onchange=e=>{ui.inat=e.target.checked;draw()};draw();$('#pQ').focus();
@@ -1015,6 +1018,33 @@ const t=[];if(sem.length)t.push('<b>'+sem.length+(sem.length===1?' mapa':' mapas
 if(rn.length)t.push('<b>Equipe em mais de um mapa:</b> '+rn.slice(0,3).map(esc).join('; ')+(rn.length>3?' e mais '+(rn.length-3):''));
 const b=document.createElement('div');b.className='banner';b.id='avEquipe';b.innerHTML=ico('alert')+'<span>'+t.join(' · ')+'. Confira antes de copiar a escala.</span>';
 const a=$('#avPlaca')||$('#avApoio');c.insertBefore(b,a?a.nextSibling:c.firstChild)}catch(e){}}})();
+/* aviso na Escala do dia: placa do mapa que não está em Cadastro › Veículos (só quando há veículos ativos cadastrados) */
+(function(){const _v=vEscala;vEscala=function(){_v.apply(this,arguments);try{if(ui.view!=='escala')return;const d=cur(),c=$('#content');if(!d||!c)return;
+const nP=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,''),cv=JSON.parse(localStorage.getItem('umbeer_cad_veiculos')||'null'),it=(cv&&Array.isArray(cv.itens)&&cv.itens)||[];
+const ok=new Set(it.filter(v=>v&&v.ativo!==false).map(v=>nP(v.placa)).filter(Boolean));if(!ok.size)return;
+const fora={};d.rows.filter(r=>!r.retira).forEach(r=>{const p=nP(r.placa);if(p&&!ok.has(p))(fora[p]=fora[p]||[]).push(r.mapa)});
+const ps=Object.keys(fora);if(!ps.length)return;
+const b=document.createElement('div');b.className='banner';b.id='avCadVeic';
+b.innerHTML=ico('alert')+'<span><b>Placa fora do Cadastro › Veículos (ativos):</b> '+ps.slice(0,3).map(p=>esc(p)+' (mapa '+fora[p].map(esc).join(', ')+')').join('; ')+(ps.length>3?' e mais '+(ps.length-3):'')+'. Cadastre ou ative o veículo.</span>';
+const a=$('#avEquipe')||$('#avPlaca')||$('#avApoio');c.insertBefore(b,a?a.nextSibling:c.firstChild)}catch(e){}}})();
+/* aviso na Escala do dia: motorista/ajudante que não está em Cadastro › Colaboradores (só quando há colaboradores ativos cadastrados; compara o nome sem acento nem caixa) */
+(function(){const _v=vEscala;vEscala=function(){_v.apply(this,arguments);try{if(ui.view!=='escala')return;const d=cur(),c=$('#content');if(!d||!c)return;
+const nN=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(),cc=JSON.parse(localStorage.getItem('umbeer_cad_colaboradores')||'null'),it=(cc&&Array.isArray(cc.itens)&&cc.itens)||[];
+const ok=new Set(it.filter(x=>x&&x.ativo!==false).map(x=>nN(x.nome)).filter(Boolean));if(!ok.size)return;
+const fora={};d.rows.filter(r=>!r.retira).forEach(r=>[r.mot,r.a1,r.a2].forEach(n=>{const k=nN(n);if(k&&!ok.has(k)){(fora[n]=fora[n]||[]);if(fora[n].indexOf(r.mapa)<0)fora[n].push(r.mapa)}}));
+const ns=Object.keys(fora);if(!ns.length)return;
+const b=document.createElement('div');b.className='banner';b.id='avCadCol';
+b.innerHTML=ico('alert')+'<span><b>Equipe fora do Cadastro › Colaboradores (ativos):</b> '+ns.slice(0,3).map(n=>esc(n)+' (mapa '+fora[n].map(esc).join(', ')+')').join('; ')+(ns.length>3?' e mais '+(ns.length-3):'')+'. Cadastre ou ative o colaborador, ou corrija o nome.</span>';
+const a=$('#avCadVeic')||$('#avEquipe')||$('#avPlaca')||$('#avApoio');c.insertBefore(b,a?a.nextSibling:c.firstChild)}catch(e){}}})();
+/* aviso na Escala do dia: motorista/ajudante em licença no dia ou inativo (rotinas 47/48 + ficha); diarista fica de fora */
+(function(){const _v=vEscala;vEscala=function(){_v.apply(this,arguments);try{if(ui.view!=='escala'||typeof afastEm!=='function')return;const d=cur(),c=$('#content');if(!d||!c||!ui.day)return;
+const iso=isoOf(ui.day),nN=v=>String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim(),idx={m:{},a:{}};[['m',db.mot],['a',db.aju]].forEach(([f,o])=>Object.values(o||{}).forEach(v=>{if(v&&v[0])idx[f][nN(v[0])]=v}));
+const ach={};d.rows.filter(r=>!r.retira).forEach(r=>[['m',r.mot],['a',r.a1],['a',r.a2]].forEach(([f,n])=>{if(!n||(f==='a'&&typeof isDiarista==='function'&&isDiarista(n)))return;const l=afastEm(f,n,iso),v=idx[f][nN(n)],ina=!l&&v&&typeof sitEf==='function'&&!sitEf(f,v[0],v[1]);if(!l&&!ina)return;
+const k=n+'|'+(l?'l':'i');(ach[k]=ach[k]||{n,t:l?'em licença ('+(typeof licRotulo==='function'?licRotulo(l):l.tipo||'afastado')+')':'inativo',m:[]});if(ach[k].m.indexOf(r.mapa)<0)ach[k].m.push(r.mapa)}));
+const ls=Object.values(ach);if(!ls.length)return;
+const b=document.createElement('div');b.className='banner';b.id='avLic';
+b.innerHTML=ico('alert')+'<span><b>Equipe em licença ou inativa neste dia:</b> '+ls.slice(0,3).map(x=>esc(tc(x.n))+' '+esc(x.t)+' (mapa '+x.m.map(esc).join(', ')+')').join('; ')+(ls.length>3?' e mais '+(ls.length-3):'')+'. Troque a pessoa no mapa.</span>';
+const a=$('#avCadCol')||$('#avCadVeic')||$('#avEquipe')||$('#avPlaca')||$('#avApoio');c.insertBefore(b,a?a.nextSibling:c.firstChild)}catch(e){}}})();
 const rotuloJob=j=>j.n+(j.pages>1?` · parte ${j.p+1} de ${j.pages}`:'');
 const nomeJob=(j,base)=>`${base}-${slugP(j.n)}${j.pages>1?'-'+(j.p+1)+'de'+j.pages:''}.png`;
 async function copiarJob(j){const pr=renderJob(j);

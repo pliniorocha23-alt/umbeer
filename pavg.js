@@ -123,7 +123,7 @@
       ['Garrafeiras (inventário)', n0.format(tot('g600') + tot('g1l') + tot('g300')), `contagem 02.05.02 · ${mais(tot('g600') + tot('g1l') + tot('g300') - (G.g600.cheios + G.g1l.cheios + G.g300.cheios))}`],
       ['Garrafeiras cheias', n0.format(G.g600.cheios + G.g1l.cheios + G.g300.cheios), 'produto retornável na Grade Cora'],
       ['Barris (inventário)', n0.format(tot('b50') + tot('b30')), `${n0.format(G.b50.cheios + G.b30.cheios)} cheios na Grade · ${mais(tot('b50') + tot('b30') - (G.b50.cheios + G.b30.cheios))}`],
-      ['Paletes (inventário)', n0.format(tot('pal')), 'madeira'],
+      ['Paletes (inventário)', n0.format(tot('pal')), G.pal.saldo || G.pal.inv ? (diverge(G.pal.inv - G.pal.saldo) ? `sistema ${n0.format(G.pal.saldo)} · diferença ${n1.format(G.pal.inv - G.pal.saldo)}` : 'madeira · igual ao sistema') : 'madeira'],
       // cilindro de CO₂: só aparece quando o 02.05.02 traz o ativo (saldo ou contagem)
       ...(G.co2.inv || G.co2.saldo ? [['Cilindros CO₂ (inventário)', n0.format(tot('co2')), diverge(G.co2.inv - G.co2.saldo) ? `sistema ${n0.format(G.co2.saldo)} · diferença ${n1.format(G.co2.inv - G.co2.saldo)}` : '6 kg · igual ao sistema']] : [])
     ].map(([t, v, s]) => `<div class="kpi"><span class="kpi__label">${esc(t)}</span><strong class="kpi__value">${esc(v)}</strong><span class="kpi__sub">${esc(s)}</span></div>`).join('');
@@ -153,8 +153,12 @@
     L.forEach(x => { x.div = diverge(x.inv - x.saldo); });
     ult = { L: L.filter(x => x.saldo || x.inv || x.cheios || x.ant), linhas };
     const nDiv = linhas.filter(r => r.div).length;
-    barra(linhas.length, nDiv);
-    dt.innerHTML = (soDiv && nDiv ? linhas.filter(r => r.div) : linhas).map(r => `<tr${r.div ? ' class="pavg-div"' : ''}>
+    // maior divergência (em módulo), citada na barra acima do detalhe
+    const maior = linhas.filter(r => r.div).reduce((m, r) => !m || Math.abs(r.difSis) > Math.abs(m.difSis) ? r : m, null);
+    barra(linhas.length, nDiv, maior);
+    // só divergências: maior diferença (inventário − sistema, em módulo) primeiro
+    const vis = soDiv && nDiv ? linhas.filter(r => r.div).sort((a, b) => Math.abs(b.difSis) - Math.abs(a.difSis)) : linhas;
+    dt.innerHTML = vis.map(r => `<tr${r.div ? ' class="pavg-div"' : ''}>
       <td title="${esc(r.nome)}">${esc(r.cod)} - ${esc(r.nome)}</td>
       <td>${r.tipo}</td>
       <td${r.motivo ? ' title="' + esc(r.g) + '"' : ''}>${r.motivo ? '<span><span class="cut">Fora das cheias</span> ' + esc(r.motivo) + '</span>' : esc(r.g)}</td>
@@ -168,18 +172,21 @@
     const aviso = !fora.length ? '' : `<b>${fora.length} ${fora.length > 1 ? 'produtos retornáveis com saldo na Grade ficaram' : 'produto retornável com saldo na Grade ficou'} fora das cheias</b> (o total de cheias está menor): ` +
       fora.slice(0, 5).map(c => `${esc(c.cod)} - ${esc(c.nome)}, ${n1.format(c.saldo)} ${esc(c.un || '')} (${esc(c.motivo)})`).join('; ') +
       (fora.length > 5 ? `; e mais ${fora.length - 5} no detalhe` : '') + '.<br>';
-    fonte.classList.toggle('data-info--warn', fora.length > 0);
-    fonte.innerHTML = aviso + `Cheias = saldo da <b>Grade Cora</b> dos produtos retornáveis (RET), convertido em garrafeiras (600 ml: 2 dz = 1 garrafeira) e barris. Inventário = contagem do <b>02.05.02</b> (enviado em ${dataInv}), depósito 01. Diferença = inventário − cheias (garrafeiras vazias e fora do giro) ou − saldo do sistema.` +
+    // aviso: 02.05.02 enviado há 7 dias ou mais (a contagem pode não valer mais)
+    const dias = Math.floor((Date.now() - new Date(inv.lidoEm).getTime()) / 864e5);
+    const velho = dias >= 7 ? `<b>O 02.05.02 foi enviado há ${dias} dias</b>: a contagem pode estar desatualizada.<br>` : '';
+    fonte.classList.toggle('data-info--warn', fora.length > 0 || !!velho);
+    fonte.innerHTML = velho + aviso + `Cheias = saldo da <b>Grade Cora</b> dos produtos retornáveis (RET), convertido em garrafeiras (600 ml: 2 dz = 1 garrafeira) e barris. Inventário = contagem do <b>02.05.02</b> (enviado em ${dataInv}), depósito 01. Diferença = inventário − cheias (garrafeiras vazias e fora do giro) ou − saldo do sistema.` +
       (ant ? ` Anterior = 02.05.02 enviado em ${new Date(ant.lidoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}; variação = inventário − anterior.` : ' O inventário anterior aparece a partir do próximo 02.05.02 enviado.') +
       (!inv.itens.some(i => noDep(i)) ? ` <b>Este 02.05.02 não traz o depósito 01</b> (só ${esc([...new Set(inv.itens.map(i => i.dep))].sort().join(', ') || 'nenhum')}): os números acima ficam zerados. Gere o relatório incluindo o depósito 01.` :
         inv.itens.some(i => !i.ret && noDep(i)) ? '' : ' <b>Este 02.05.02 não traz garrafeiras, barris vazios nem paletes no depósito 01</b>: gere o relatório incluindo os ativos de giro.');
   }
 
   // barra acima do detalhe: contagem de divergências, filtro e exportação
-  function barra(total, nDiv) {
+  function barra(total, nDiv, maior) {
     const txt = $('pavgDivTxt'), chk = $('pavgSoDiv'), btn = $('btnPavgExportar');
     if (!txt) return;
-    txt.innerHTML = !total ? '' : nDiv ? `<b>${nDiv}</b> de ${total} itens com contagem diferente do saldo do 02.05.02.` : `Contagem igual ao saldo do 02.05.02 nos ${total} itens.`;
+    txt.innerHTML = !total ? '' : nDiv ? `<b>${nDiv}</b> de ${total} itens com contagem diferente do saldo do 02.05.02.` + (maior ? ` Maior: ${esc(maior.cod)} - ${esc(maior.nome)} (<span class="${maior.difSis < 0 ? 'cut' : ''}">${maior.difSis > 0 ? '+' : ''}${n1.format(maior.difSis)}</span>).` : '') : `Contagem igual ao saldo do 02.05.02 nos ${total} itens.`;
     chk.disabled = !nDiv; if (!nDiv) { soDiv = false; chk.checked = false; }
     btn.disabled = !total;
   }

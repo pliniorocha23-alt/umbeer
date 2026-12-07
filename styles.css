@@ -694,6 +694,7 @@ th[aria-sort="descending"] .sort::after { border-top-color: var(--text); }
 .ini-data { font: 600 22px var(--font-display); color: var(--gold-dark); font-variant-numeric: tabular-nums; }
 .ini-aviso a { color: var(--gold-dark); font-weight: 500; white-space: nowrap; }
 .ini-aviso { margin: 0 0 16px; padding: 10px 14px; border: 1px solid #e8d3a4; border-left: 4px solid var(--gold); border-radius: 6px; background: var(--accent-soft); font-size: 13px; }
+.ini-aviso--neg { border-left-color: #b3261e; }
 .ini-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 0 0 16px; }
 .ini-bloco { padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 .ini-bloco h3 { margin: 0 0 8px; font: 600 13px var(--font-display); color: var(--text); text-transform: uppercase; letter-spacing: .04em; }

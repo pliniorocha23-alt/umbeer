@@ -170,6 +170,11 @@
     perto(an.conformidade, 0.5, 'conformidade geral');
     const pd = F.porDia(r.checklists);
     igual([pd.reduce((t, d) => t + d.n, 0), pd.reduce((t, d) => t + d.problemas, 0), pd.map(d => d.dia).join() === pd.map(d => d.dia).sort().join()], [2, 3, true], 'evolução por dia (soma e ordem)');
+    const h = F.historico(r.checklists.concat([{ ...r.checklists[0], k: '90|2026-11-20', num: '90', dexec: '2026-11-20T08:00:00' }]), 'ABC1D23');
+    igual([h.length, h[0].num, h[1].num, h[0].resultado], [2, '100', '90', 'Não liberar'], 'histórico da placa (mais novo primeiro)');
+    const tv = F.tabelaVeiculos(an.an);
+    igual([tv.length, tv[1][1], tv[1][8], tv[1][9], tv[1][13], tv[2][1], tv[2][6], tv[2][10]], [3, 'ABC1D23', 2, 1, 'Não liberar', 'XYZ9K88', 10, 1], 'exportar por veículo (ordem e colunas)');
+    igual(F.reincidencias(r.checklists.concat([{ ...r.checklists[1], k: '102|2026-11-25', num: '102', dexec: '2026-11-25T08:00:00' }])).map(x => [x.placa, x.item, x.dias.length]), [['XYZ9K88', 'Retrovisor', 2]], 'reincidência (mesmo item em 2 dias)');
     igual([F.negativa('Tudo OK'), F.negativa('sem problema'), F.negativa('farol queimado')], [false, false, true], 'observação que indica problema');
     recusa(() => { const e = F.ler(OUTRO.split('\r\n').map(s => s.split(';'))); if (e.erro) throw new Error(e.erro); }, 'Faltam as colunas', 'arquivo errado');
     recusa(() => { const e = F.ler([[], CAB]); if (e.erro) throw new Error(e.erro); }, 'nenhuma linha', 'só cabeçalho');
@@ -559,12 +564,72 @@
     igual([csv[0].charCodeAt(0), csv[1].startsWith('"Ana; ""Bia""";Motorista;Entrega;Consulta;;;Ativo')], [0xFEFF, true], 'BOM, ; e aspas escapadas');
   });
 
+  teste('Cadastro: escolher colunas (1ª sempre visível, exportação segue a tela)', () => {
+    const G = window.CadGente, d = G.DEF.colaboradores;
+    igual(G.visiveis(d, [2, 4]), [0, 1, 3, 5], 'esconde as marcadas');
+    igual(G.visiveis(d, [0, 1, 2, 3, 4, 5]), [0], 'nunca fica sem coluna');
+    igual(G.visiveis(d, null), [0, 1, 2, 3, 4, 5], 'sem escolha: todas');
+    const m = G.matrizLista(G.comColunas(d, [2, 4]), [{ nome: 'Ana', funcao: 'Motorista', area: 'Entrega', pontoBase: 'X', horarioEscala: '07:00 - 16:00', perfil: 'consulta', ativo: true }]);
+    igual(m, [['Nome', 'Função', 'Perfil de acesso', 'Horário', 'Situação'], ['Ana', 'Motorista', 'Consulta', '07:00 - 16:00', 'Ativo']], 'só as colunas visíveis + Situação');
+    igual(d.colunas.length, 6, 'definição original não muda');
+  });
+
+  teste('Cadastro: filtros por coluna (contém, sem acento, só colunas visíveis)', () => {
+    const G = window.CadGente, d = G.DEF.colaboradores;
+    const l = [{ nome: 'José Ana', funcao: 'Motorista', area: 'Entrega' }, { nome: 'Bia', funcao: 'Ajudante', area: 'Entrega' }, { nome: 'Cléo', funcao: 'Motorista', area: 'Depósito' }];
+    const nomes = r => r.map(x => x.nome);
+    igual(nomes(G.filtrarColunas(d, l, { 1: 'motor' }, [0, 1, 2])), ['José Ana', 'Cléo'], 'contém, sem maiúscula');
+    igual(nomes(G.filtrarColunas(d, l, { 1: 'motorista', 2: 'deposito' }, [0, 1, 2])), ['Cléo'], 'colunas combinam (E) e ignoram acento');
+    igual(nomes(G.filtrarColunas(d, l, { 2: 'deposito' }, [0, 1])), ['José Ana', 'Bia', 'Cléo'], 'coluna oculta não filtra');
+    igual(G.filtrarColunas(d, l, {}, [0, 1, 2]).length, 3, 'sem filtro: tudo');
+    igual(G.filtrarColunas(d, l, { 0: '  ' }, [0]).length, 3, 'espaços não filtram');
+  });
+
   teste('Cadastro: capacidade em caixas e peso do veículo', comCadastroLimpo(() => {
     const t = window.Cadastro.tabela('veiculos');
     igual(t.salvar(Object.assign({}, VEIC, { capacidadeCaixas: '336', capacidadePeso: '8740' })), true, 'grava');
     igual([t.obter('ABC1D23').capacidadeCaixas, t.obter('ABC1D23').capacidadePeso], ['336', '8740'], 'lê de volta');
     igual(t.salvar(Object.assign({}, VEIC, { capacidadePeso: '-5' })), false, 'peso inválido é recusado');
     igual(Object.keys(t.exportar()[0]).includes('capacidadeCaixas'), true, 'sai no exportar');
+  }));
+
+  teste('Cadastro: busca global acha produto, veículo e colaborador (C2.3)', comCadastroLimpo(() => {
+    const B = window.CadBusca, C = window.Cadastro;
+    igual(C.tabela('veiculos').salvar(VEIC), true, 'grava veículo');
+    igual(C.tabela('colaboradores').salvar({ id: 'c1', nome: 'José Araújo', funcao: 'Motorista', perfil: 'admin', ativo: true }), true, 'grava colaborador');
+    igual(C.tabela('produtos').salvar({ codigo: '777', nome: 'PRODUTO NOVO TESTE', ativo: true }), true, 'grava produto fora da base');
+    igual(B.buscar(['98293']).produtos.map(p => p.cod), ['9829'], 'produto pelo código com dígito');
+    igual(B.buscar(['produto', 'novo']).produtos.map(p => p.cod), ['777'], 'produto só do Cadastro também aparece');
+    igual(B.buscar(['abc1d']).veiculos.map(v => v.placa), ['ABC1D23'], 'veículo pela placa');
+    igual(B.buscar(['jose', 'motor']).colaboradores.map(c => c.id), ['c1'], 'colaborador sem acento, nome + função');
+    igual(B.buscar([]).colaboradores.length, 0, 'sem termo: nada');
+    localStorage.setItem('umbeer_cad_eu', 'c1');
+    C.tabela('colaboradores').salvar({ id: 'c2', nome: 'Ana Consulta', funcao: 'Ajudante', perfil: 'consulta', ativo: true });
+    localStorage.setItem('umbeer_cad_eu', 'c2');   // perfil Consulta: não vê o Cadastro, vê a Frota
+    igual([B.buscar(['ana']).colaboradores.length, B.buscar(['abc1d']).veiculos.length], [0, 1], 'perfil sem Cadastro não acha colaborador');
+    localStorage.removeItem('umbeer_cad_eu');
+    B.pedirFicha('colaboradores', 'c1');
+    const caixa = document.createElement('div'); document.body.appendChild(caixa);
+    try {
+      window.CadGente.montar(caixa, 'colaboradores');
+      const ficha = document.querySelector('.cadg-ficha');
+      igual([window.CadGente.pendente, caixa.querySelector('#cadg-q').value, !!ficha, ficha && ficha.querySelector('h2').textContent], [null, 'José Araújo', true, 'José Araújo'], 'lista filtrada e ficha aberta');
+      if (ficha) ficha.remove();
+    } finally { caixa.remove(); }
+  }));
+
+  teste('Cadastro: painel do Início (contagens e produtos sem cadastro, C2.4)', comCadastroLimpo(() => {
+    const P = window.CadPainel, C = window.Cadastro;
+    C.tabela('veiculos').salvar(VEIC);
+    C.tabela('colaboradores').salvar({ id: 'c1', nome: 'Ana', funcao: 'Motorista', perfil: 'admin', ativo: true });
+    C.tabela('colaboradores').salvar({ id: 'c2', nome: 'Bia', funcao: 'Ajudante', perfil: 'consulta', ativo: false });
+    C.tabela('produtos').salvar({ codigo: '777', nome: 'PRODUTO NOVO', ativo: true });
+    const rows = [{ cod: '9829', name: 'SKOL' }, { cod: '777', name: 'NOVO' }, { cod: '4321', name: 'SEM BASE' }, { cod: '4321', name: 'SEM BASE' }, { cod: '12', name: 'OUTRO' }];
+    const r = P.resumo({ modo: 'previsao', rows });
+    igual([r.colaboradores.total, r.colaboradores.ativos, r.veiculos.ativos, r.produtos.total, r.produtos.editados], [2, 1, 1, 3, 1], 'contagens');
+    igual(r.semCadastro.map(p => p.cod), ['12', '4321'], 'sem cadastro: fora da base e do Cadastro, sem repetir');
+    igual(P.resumo({ modo: 'amostra', rows }).semCadastro.length, 0, 'dados de exemplo não contam');
+    igual(/2 produtos da Grade\/CORA sem cadastro/.test(P.html({ modo: 'previsao', rows })), true, 'aviso no HTML');
   }));
 
   async function rodar() {

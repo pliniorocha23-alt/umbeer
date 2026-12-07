@@ -327,6 +327,13 @@
       const nomes = rep.slice(0, 15).map(([cod, g]) => `${cod} ${g.nome || ''} (${g.linhas} linhas)`.trim()).join('\n') + (rep.length > 15 ? `\n… e mais ${rep.length - 15}` : '');
       out.push(`<span title="${esc(nomes)}">${rep.length} código${rep.length === 1 ? '' : 's'} repetido${rep.length === 1 ? '' : 's'} na Grade (vale só a última linha; confira o saldo)</span>`);
     }
+    // Precisa de puxada, mas sem unidades por palete no cadastro: a coluna Sugestão mostra só a quantidade, sem pallets
+    const semPal = new Map();
+    rows.forEach(r => { if (!r.semGiro && r.suggestion == null && r.necessidade > 0 && !semPal.has(r.cod)) semPal.set(r.cod, r); });
+    if (semPal.size) {
+      const l = [...semPal.values()], nomes = l.slice(0, 15).map(r => `${r.cod} ${r.name || ''}`.trim()).join('\n') + (l.length > 15 ? `\n… e mais ${l.length - 15}` : '');
+      out.push(`<span title="${esc(nomes)}">${l.length} produto${l.length === 1 ? '' : 's'} com necessidade e sem unidades por palete (sem sugestão em pallets; preencha no Cadastro de produtos)</span>`);
+    }
     const sem = Object.entries(grade).filter(([cod, g]) => g.saldo > 0 && !((demanda.porCodigo[cod] || {}).demandaDia > 0));
     if (sem.length) {
       const nomes = sem.slice(0, 15).map(([cod, g]) => `${cod} ${g.nome || ''}`.trim()).join('\n') + (sem.length > 15 ? `\n… e mais ${sem.length - 15}` : '');
@@ -694,7 +701,8 @@
     }],
     ['malha', 'Lendo a malha…', async f => {
       const m = window.Previsao.lerMalha(await readText(f), window.PRODUTOS || {});
-      return { msg: `Malha ${m.data}: ${Object.keys(m.porCodigo).length} produtos`, aplicar: () => { malha = m; save(MALHA_KEY, malha); } };
+      const avM = [m.datas > 1 ? `o arquivo traz ${m.datas} datas de puxada: confira, a data usada é ${m.data}` : '', m.repetidas ? `${m.repetidas} linha${m.repetidas === 1 ? '' : 's'} com produto e fábrica repetidos` : ''].filter(Boolean).join('; ');
+      return { msg: `Malha ${m.data}: ${Object.keys(m.porCodigo).length} produtos${avM ? ` (${avM})` : ''}`, aplicar: () => { malha = m; save(MALHA_KEY, malha); } };
     }],
     ['custo', 'Lendo o custo médio…', async f => {
       const c = await window.ValorEstoque.carregarCusto(f);
@@ -911,8 +919,12 @@
     const frame = document.querySelector(`#pagina-${pagina} iframe[data-src]`);
     if (frame && !frame.src) frame.src = frame.dataset.src;
     montarCaminho();
+    // aba do navegador e histórico mostram a tela aberta (ex.: "Banco de Horas · UMBEER · Marcação de Pedido")
+    const nomeTela = pagina !== 'inicio' && ativo && ativo.querySelector('.nav-item__text b');
+    document.title = (nomeTela ? nomeTela.textContent.trim() + ' · ' : '') + TITULO;
     layout.classList.remove('is-open');
   }
+  const TITULO = document.title;
   window.addEventListener('hashchange', irPara);
   irPara();
 
