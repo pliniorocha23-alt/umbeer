@@ -16,10 +16,11 @@
   const COMPRAS_KEY = 'marcacao_compras_mkt';
   const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-  let custo = null;   // { lidoEm, porCodigo: { cod: custoMedioGeral } }
-  try { custo = JSON.parse(localStorage.getItem(CUSTO_KEY)); } catch (e) { window.Util.falha('ler os custos salvos', e); }
+  // dado salvo ilegível ou sem porCodigo (formato antigo) volta a "sem arquivo" em vez de quebrar a aba
+  const temPorCodigo = v => window.Util.objeto(v) && window.Util.objeto(v.porCodigo);
+  let custo = window.Util.lerSalvo(CUSTO_KEY, null, temPorCodigo);   // { lidoEm, porCodigo: { cod: custoMedioGeral } }
   let compras = null;   // { lidoEm, periodo, porCodigo: { cod: { custo, qtde, total, notas, fornecedor, ultima } } }
-  try { compras = JSON.parse(localStorage.getItem(COMPRAS_KEY)); } catch (e) { window.Util.falha('ler as compras salvas', e); }
+  compras = window.Util.lerSalvo(COMPRAS_KEY, null, temPorCodigo);
   let dados = { grade: null, transito: {}, previsao: [] };
   let busca = '';
   let ordem = { key: 'valor', dir: -1 };

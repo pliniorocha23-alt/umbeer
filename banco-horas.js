@@ -397,12 +397,16 @@
 
   function montarRecomendacoes(a) {
     const { tot, cf } = a; const R = [];
-    R.push(`<b>Congelar o crescimento do negativo:</b> só liberar folga pelo banco com saldo positivo suficiente (hoje ${tot.folgasSemSaldo} das ${tot.folgas} folgas saíram sem saldo). Bloqueio no sistema ou aprovação do gestor.`);
-    R.push(`<b>Auditar os maiores saldos negativos:</b> começar pelos ${Math.min(10, a.negOrd.length)} primeiros da lista. Separar o que é saldo herdado/erro de cadastro do que é falta lançada no banco, e definir caso a caso: acordo de reposição, abono formal ou ajuste contábil.`);
-    R.push(`<b>Tirar as faltas do banco:</b> tratar falta injustificada com desconto em folha e DSR, e justificar os ${tot.faltasMassa} lançamentos em lote antes de fechar o mês.`);
-    R.push(`<b>Rever escala e horário de saída:</b> ${pct(cf.dia10, cf.diasTrab)} dos dias trabalhados passam de 10 h, em sua maioria em dias úteis; o sábado de pico ${cf.satPico ? '(' + dataBr(cf.satPico.t) + ', ' + horas(cf.satPico.min) + ' creditadas)' : ''} ainda gerou jornadas de 12 a 14 h. Escalar mais gente em turnos menores em vez de estender quem já cumpriu a jornada.`);
-    R.push(`<b>Compensar os saldos positivos altos:</b> ${a.cb.filter(c => c.situacao === 'credito').length} colaboradores acima de 40 h. Programar a folga antes do prazo do acordo de banco de horas vencer.`);
-    R.push(`<b>Corrigir a marcação:</b> exigir o registro do intervalo, tratar as batidas faltantes (motoristas de carreta) e auditar marcações manuais de motoristas e ajudantes.`);
+    // cada recomendação só aparece quando os dados do arquivo mostram o problema; cargos e números vêm do relatório
+    const nCred = a.cb.filter(c => c.situacao === 'credito').length;
+    if (tot.folgas && tot.folgasSemSaldo) R.push(`<b>Congelar o crescimento do negativo:</b> só liberar folga pelo banco com saldo positivo suficiente (hoje ${tot.folgasSemSaldo} das ${tot.folgas} folgas saíram sem saldo). Bloqueio no sistema ou aprovação do gestor.`);
+    if (a.negOrd.length) R.push(`<b>Auditar os maiores saldos negativos:</b> começar pelos ${Math.min(10, a.negOrd.length)} primeiros da lista. Separar o que é saldo herdado/erro de cadastro do que é falta lançada no banco, e definir caso a caso: acordo de reposição, abono formal ou ajuste contábil.`);
+    if (tot.faltas || tot.faltasMassa) R.push(`<b>Tirar as faltas do banco:</b> tratar falta injustificada com desconto em folha e DSR` + (tot.faltasMassa ? `, e justificar os ${tot.faltasMassa} lançamentos em lote antes de fechar o mês.` : '.'));
+    if (cf.dia10) R.push(`<b>Rever escala e horário de saída:</b> ${pct(cf.dia10, cf.diasTrab)} dos dias trabalhados passam de 10 h` + (cf.dia10Sab * 2 < cf.dia10 ? ', em sua maioria em dias úteis' : '') + (cf.satPico && cf.satPico.min > 0 ? `; o sábado de pico (${dataBr(cf.satPico.t)}) creditou ${horas(cf.satPico.min)}` : '') + '. Escalar mais gente em turnos menores em vez de estender quem já cumpriu a jornada.');
+    if (nCred) R.push(`<b>Compensar os saldos positivos altos:</b> ${nCred} colaboradores acima de 40 h. Programar a folga antes do prazo do acordo de banco de horas vencer.`);
+    const corr = [cf.semInt || cf.intCurto ? 'exigir o registro do intervalo' : '', cf.impar ? `tratar as batidas faltantes${cf.cargoImpar.length ? ' (' + cf.cargoImpar.map(esc).join(', ') + ')' : ''}` : '',
+      cf.manualColab ? `auditar as marcações manuais${cf.cargoManual.length ? ' (' + cf.cargoManual.map(esc).join(', ') + ')' : ''}` : ''].filter(Boolean);
+    if (corr.length) R.push(`<b>Corrigir a marcação:</b> ${corr.join(', ')}.`);
     R.push(`<b>Documentar o acordo:</b> deixar por escrito o prazo de compensação, o teto de horas e a regra para saldo negativo na rescisão. Esta análise não tem o acordo, então o prazo de vencimento por colaborador não foi calculado.`);
     $('bhRecom').innerHTML = R.map(r => `<li>${r}</li>`).join('');
   }

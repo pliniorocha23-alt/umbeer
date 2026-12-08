@@ -186,7 +186,7 @@
   function barra(total, nDiv, maior) {
     const txt = $('pavgDivTxt'), chk = $('pavgSoDiv'), btn = $('btnPavgExportar');
     if (!txt) return;
-    txt.innerHTML = !total ? '' : nDiv ? `<b>${nDiv}</b> de ${total} itens com contagem diferente do saldo do 02.05.02.` + (maior ? ` Maior: ${esc(maior.cod)} - ${esc(maior.nome)} (<span class="${maior.difSis < 0 ? 'cut' : ''}">${maior.difSis > 0 ? '+' : ''}${n1.format(maior.difSis)}</span>).` : '') : `Contagem igual ao saldo do 02.05.02 nos ${total} itens.`;
+    txt.innerHTML = !total ? '' : nDiv ? (total === 1 ? 'O único item tem contagem diferente do saldo do 02.05.02.' : `<b>${nDiv}</b> de ${total} itens com contagem diferente do saldo do 02.05.02.`) + (maior ? ` Maior: ${esc(maior.cod)} - ${esc(maior.nome)} (<span class="${maior.difSis < 0 ? 'cut' : ''}">${maior.difSis > 0 ? '+' : ''}${n1.format(maior.difSis)}</span>).` : '') : (total === 1 ? 'Contagem igual ao saldo do 02.05.02 no único item.' : `Contagem igual ao saldo do 02.05.02 nos ${total} itens.`);
     chk.disabled = !nDiv; if (!nDiv) { soDiv = false; chk.checked = false; }
     btn.disabled = !total;
   }

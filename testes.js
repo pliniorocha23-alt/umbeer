@@ -175,6 +175,8 @@
     const tv = F.tabelaVeiculos(an.an);
     igual([tv.length, tv[1][1], tv[1][8], tv[1][9], tv[1][13], tv[2][1], tv[2][6], tv[2][10]], [3, 'ABC1D23', 2, 1, 'Não liberar', 'XYZ9K88', 10, 1], 'exportar por veículo (ordem e colunas)');
     igual(F.reincidencias(r.checklists.concat([{ ...r.checklists[1], k: '102|2026-11-25', num: '102', dexec: '2026-11-25T08:00:00' }])).map(x => [x.placa, x.item, x.dias.length]), [['XYZ9K88', 'Retrovisor', 2]], 'reincidência (mesmo item em 2 dias)');
+    const sc = F.semChecklist(r.checklists.concat([{ ...r.checklists[1], k: '103|2026-11-27', num: '103', dexec: '2026-11-27T08:00:00' }]), ['ABC1D23', 'XYZ9K88', 'NOV0A00']);
+    igual(sc.map(x => [x.placa, x.ultimo, x.dias]), [['NOV0A00', '', null], ['ABC1D23', '2026-11-24', 3]], 'ativos sem checklist recente');
     igual([F.negativa('Tudo OK'), F.negativa('sem problema'), F.negativa('farol queimado')], [false, false, true], 'observação que indica problema');
     recusa(() => { const e = F.ler(OUTRO.split('\r\n').map(s => s.split(';'))); if (e.erro) throw new Error(e.erro); }, 'Faltam as colunas', 'arquivo errado');
     recusa(() => { const e = F.ler([[], CAB]); if (e.erro) throw new Error(e.erro); }, 'nenhuma linha', 'só cabeçalho');

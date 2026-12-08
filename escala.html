@@ -1045,6 +1045,15 @@ const ls=Object.values(ach);if(!ls.length)return;
 const b=document.createElement('div');b.className='banner';b.id='avLic';
 b.innerHTML=ico('alert')+'<span><b>Equipe em licença ou inativa neste dia:</b> '+ls.slice(0,3).map(x=>esc(tc(x.n))+' '+esc(x.t)+' (mapa '+x.m.map(esc).join(', ')+')').join('; ')+(ls.length>3?' e mais '+(ls.length-3):'')+'. Troque a pessoa no mapa.</span>';
 const a=$('#avCadCol')||$('#avCadVeic')||$('#avEquipe')||$('#avPlaca')||$('#avApoio');c.insertBefore(b,a?a.nextSibling:c.firstChild)}catch(e){}}})();
+/* resumo por ponto de apoio na Escala do dia: mapas, caixas e entregas de cada ponto (mesma ordem da lista de pontos) */
+(function(){const _v=vEscala;vEscala=function(){_v.apply(this,arguments);try{if(ui.view!=='escala')return;const d=cur(),c=$('#content');if(!d||!c)return;
+const g={},ord=[];/* caixas com cxN, a mesma conta do cartão Caixas em rota */
+d.rows.filter(r=>!r.retira).forEach(r=>{const p=apoioDe(r);if(!g[p]){g[p]={m:0,cx:0,e:0};ord.push(p)}g[p].m++;g[p].cx+=cxN(r);g[p].e+=(+r.ent||0)});
+if(!ord.length)return;let pos={};try{(JSON.parse(localStorage.getItem('escala_apoio_v1')||'null')||[]).forEach((x,i)=>{if(x&&x.n)pos[x.n]=i})}catch(e){}
+ord.sort((a,b)=>(a===SEM_APOIO)-(b===SEM_APOIO)||(pos[a]??999)-(pos[b]??999)||(a<b?-1:1));const f=n=>Math.round(n).toLocaleString('pt-BR');
+const b=document.createElement('div');b.className='banner';b.id='resApoio';b.style.cssText='background:#faf6ee;border-color:#e6d6b8;flex-wrap:wrap';
+b.innerHTML=ico('board')+'<span><b>Por ponto de apoio:</b> '+ord.map(p=>'<span style="white-space:nowrap">'+esc(p)+' · '+g[p].m+(g[p].m===1?' mapa':' mapas')+' · '+f(g[p].cx)+' cx · '+f(g[p].e)+' entr.</span>').join('; ')+'</span>';
+const a=$('#avLic')||$('#avCadCol')||$('#avCadVeic')||$('#avEquipe')||$('#avPlaca')||$('#avApoio');c.insertBefore(b,a?a.nextSibling:c.firstChild)}catch(e){}}})();
 const rotuloJob=j=>j.n+(j.pages>1?` · parte ${j.p+1} de ${j.pages}`:'');
 const nomeJob=(j,base)=>`${base}-${slugP(j.n)}${j.pages>1?'-'+(j.p+1)+'de'+j.pages:''}.png`;
 async function copiarJob(j){const pr=renderJob(j);

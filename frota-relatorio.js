@@ -163,6 +163,18 @@
     return M;
   }
 
+  // Placas ativas sem checklist recente: último checklist de cada placa, contado até a data mais nova guardada
+  // (não até hoje, porque o relatório chega com atraso). Sem checklist algum: ultimo = ''.
+  function semChecklist(lista, placas, minDias) {
+    minDias = minDias == null ? 2 : minDias;
+    const ult = new Map(); let ref = '';
+    lista.forEach(c => { const d = dia(c.dexec); if (!d) return; if (d > ref) ref = d; if (d > (ult.get(c.placa) || '')) ult.set(c.placa, d); });
+    if (!ref) return [];
+    const dd = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
+    return [...new Set(placas)].map(p => { const u = ult.get(p) || ''; return { placa: p, ultimo: u, dias: u ? dd(u, ref) : null }; })
+      .filter(x => x.dias == null || x.dias >= minDias).sort((a, b) => (b.dias == null) - (a.dias == null) || b.dias - a.dias || a.placa.localeCompare(b.placa));
+  }
+
   // Resumo do que o envio vai guardar: novos × já existentes (mesma chave Número|dia), com avisos de leitura
   function resumoEnvio(velhos, r) {
     const ja = new Set(velhos.map(c => c.k)), atual = r.checklists.filter(c => ja.has(c.k)).length;
@@ -172,6 +184,6 @@
     return { novos: r.checklists.length - atual, atualizados: atual, aviso };
   }
 
-  const api = { ler, resumoEnvio, analisar, analisarUm, porDia, reincidencias, historico, tabelaVeiculos, norm, dt, ehCritico, negativa, invertido, CHAVE };
+  const api = { ler, resumoEnvio, analisar, analisarUm, porDia, reincidencias, historico, tabelaVeiculos, semChecklist, norm, dt, ehCritico, negativa, invertido, CHAVE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FrotaRelatorio = api;
 })(typeof window !== 'undefined' ? window : globalThis);

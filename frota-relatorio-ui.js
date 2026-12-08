@@ -120,6 +120,7 @@
     const cad = cadastroPlacas(), ativos = cad.filter(v => v.ativo).map(v => v.placa);
     const fora = [...new Set(an.map(a => a.c.placa))].filter(p => !cad.some(v => v.placa === p));
     if (fora.length && window.Cadastro) L.push(['info', 'Placas do relatório que não estão em Frota › Veículos: ' + fora.join(', ') + '.']);
+    if (estado.dia === 'todas' && !estado.placa && ativos.length) { const sc = FR.semChecklist(sel, ativos); if (sc.length) L.push(['aviso', 'Veículos ativos sem checklist recente: ' + sc.map(x => x.placa + (x.ultimo ? ' (último ' + brData(x.ultimo).slice(0, 5) + ', ' + x.dias + ' dias antes do mais novo)' : ' (nenhum guardado)')).join('; ') + '.']); }
     if (estadoUmDia() && !estado.placa && ativos.length) { const semCk = ativos.filter(p => !an.some(a => a.c.placa === p)); if (semCk.length) L.push(['aviso', 'Veículos ativos no cadastro sem checklist nesta data: ' + semCk.join(', ') + '.']); }
     return L;
   }
