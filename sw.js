@@ -1,7 +1,7 @@
 // Service worker do app: guarda os arquivos da página para abrir sem internet.
 // Rede primeiro (pega a versão nova quando houver internet), cache quando estiver offline.
 // Ao publicar uma versão nova, troque VERSAO para limpar o cache antigo.
-const VERSAO = 'umbeer-puxada-v330';
+const VERSAO = 'umbeer-puxada-v331';
 // Arquivos pesados da Roteirização (cerca de 550 KB): não são baixados a cada versão nova, só quando a página é aberta.
 // Ficam em um cache próprio, que não é apagado na troca de versão, para a Roteirização continuar abrindo sem internet.
 const PESADOS = 'umbeer-pesados';
@@ -44,6 +44,9 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // /api/ (login e relatórios da nuvem) nunca passa pelo cache: os relatórios não ficam guardados no aparelho
+  // depois de sair, e offline não há risco de devolver um relatório no lugar de outro.
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
   if (url.origin !== self.location.origin) {
     if (!CDN.includes(url.hostname)) return;
     // arquivos de CDN com versão fixa: cache primeiro, rede só se faltar

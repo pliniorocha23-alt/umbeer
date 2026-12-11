@@ -17,7 +17,13 @@ Depois, um novo deploy (ou "Redeploy") para valer.
 1. `cd tools && npm i`
 2. Vercel > Storage > `umbeer-relatorios` > copie o token de leitura e escrita (ou `vercel env pull`). Guarde só neste computador.
 3. Teste: `node sincronizar.js "C:\Users\puxad\OneDrive\Claude+\dados" --teste`
-4. Edite `tools/sincronizar.cmd` (token e pasta) e agende: `schtasks /Create /SC MINUTE /MO 30 /TN "UMBEER sincronizar" /TR "C:\caminho\tools\sincronizar.cmd"`. O resultado fica em `tools/sincronizar.log`.
+4. Grave o token uma vez, só neste computador (o repositório é público, então o token **não** vai no `.cmd`): `setx BLOB_READ_WRITE_TOKEN "cole_o_token"`. Confira o caminho da pasta em `tools/sincronizar.cmd` e agende: `schtasks /Create /SC MINUTE /MO 30 /TN "UMBEER sincronizar" /TR "C:\caminho\tools\sincronizar.cmd"`. O resultado fica em `tools/sincronizar.log`.
+
+## O que o portal mostra
+- Abaixo do botão **Atualizar da nuvem**, o quadro **Relatórios na nuvem** traz a data de cada relatório (a do arquivo, não a do envio), marca o que está **antigo** ou **não está na nuvem**, e o **último contato do programa do computador** (alerta se passar de 2 h sem contato ou se a última rodada teve erro). As validades ficam em `VALIDADE_H`, no `pasta.js`.
+- Um relatório que baixa mas não entra (formato mudou) fica marcado em vermelho e não é tentado de novo sozinho; depois de corrigir o arquivo, ele sobe de novo e entra, ou clique em **Atualizar da nuvem**.
+- O programa espera 2 min depois da última alteração de um arquivo antes de enviar (evita mandar arquivo pela metade) e nunca troca um relatório da nuvem por um mais velho.
+- Os relatórios não ficam guardados no cache do aparelho (o service worker não guarda nada de `/api/`).
 
 ## Limites
 - O computador precisa estar ligado e com a pasta sincronizada; desligado, o site mostra o último envio.

@@ -745,7 +745,9 @@
     $(key + 'File').closest('.upload-item').classList.remove('is-ready');
   };
 
-  $('btnUploadSend').addEventListener('click', async () => {
+  // Lê e aplica os arquivos selecionados. Devolve o que entrou e o que deu erro (a leitura da nuvem usa isso
+  // para só dar como "aplicado" o relatório que entrou de verdade).
+  async function processarUploads() {
     const status = $('uploadStatus');
     $('btnUploadSend').disabled = true;
     window.Util.armazenamentoCheio = false;
@@ -785,7 +787,9 @@
       status.classList.toggle('is-error', erros.length > 0);
       $('btnUploadSend').disabled = restam === 0;
     }
-  });
+    return { enviados, erros };
+  }
+  $('btnUploadSend').addEventListener('click', () => { processarUploads(); });
   renderLastUploads();
   painel();
 
@@ -794,6 +798,8 @@
     const btn = $('btnPasta'), troca = $('btnPastaTrocar'), info = $('pastaInfo');
     if (!btn || !window.Pasta) return;
     const nuv = $('btnNuvem');
+    const resumo = window.Pasta.resumoNuvem && window.Pasta.resumoNuvem(info);   // quadro com a data de cada relatório
+    let ultimaConferencia = 0;
     async function rodar(trocar, daNuvem) {
       btn.disabled = troca.disabled = true; if (nuv) nuv.disabled = true;
       info.classList.remove('is-error');
@@ -809,18 +815,28 @@
           $(key + 'File').closest('.upload-item').classList.add('is-ready');
           achados.push(NOME_UPLOAD[key]);
         });
+        // lê e aplica aqui mesmo (antes era um clique no balão): assim sabemos o que entrou de verdade
+        const res = Object.values(uploads).some(Boolean) ? await processarUploads() : { enviados: [], erros: [] };
         const p = r.escolhidos.ponto;
-        if (p && window.BancoHoras && window.BancoHoras.carregar) { window.BancoHoras.carregar(p.file); achados.push('Cartão de ponto'); }
-        else if (!(r.iguais || []).includes('ponto')) faltam.push('Cartão de ponto');
+        if (p && window.BancoHoras && window.BancoHoras.carregar) {
+          if (await window.BancoHoras.carregar(p.file)) { res.enviados.push('ponto'); achados.push('Cartão de ponto'); }
+          else res.erros.push('Cartão de ponto: não foi possível ler o arquivo');
+        } else if (!(r.iguais || []).includes('ponto')) faltam.push('Cartão de ponto');
         if (daNuvem) {
-          window.Pasta.marcarNuvem(r);
+          // só marca como aplicado o que entrou; o que falhou volta na próxima conferência
+          window.Pasta.marcarNuvem(r, res.enviados);
+          const falharam = Object.keys(r.escolhidos).filter(t => !res.enviados.includes(t)).length + (r.falhas || []).length;
           const quando = new Date(r.atualizadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-          info.textContent = `Nuvem (enviado em ${quando}): ${achados.length} atualizado(s)` + ((r.iguais || []).length ? ` · ${r.iguais.length} já estava(m) em dia` : '');
+          info.textContent = `Nuvem (último envio ${quando}): ${res.enviados.length} atualizado(s)` +
+            ((r.iguais || []).length ? ` · ${r.iguais.length} já estava(m) em dia` : '') +
+            (falharam ? ` · ${falharam} com erro, veja abaixo` : '');
+          info.classList.toggle('is-error', falharam > 0);
+          if (resumo) resumo(r.indice, r.status, { erros: (r.falhas || []).concat(res.erros) });
+          ultimaConferencia = Date.now();
         } else
         info.textContent = `Pasta "${r.pasta}": ${achados.length} relatórios reconhecidos` +
           (faltam.length ? ` · não encontrados: ${faltam.join(', ')}` : '') +
           (r.ignorados.length ? ` · ${r.ignorados.length} arquivo(s) não reconhecido(s)` : '');
-        if (Object.values(uploads).some(Boolean)) { $('btnUploadSend').disabled = false; $('btnUploadSend').click(); }
       } catch (err) {
         info.textContent = err.message || 'Não foi possível ler a pasta.';
         info.classList.add('is-error');
@@ -830,9 +846,21 @@
     troca.addEventListener('click', () => rodar(true));
     if (nuv) {
       nuv.addEventListener('click', () => rodar(false, true));
-      // ao abrir e a cada 10 min (aba visível): se a nuvem tem relatório novo, aplica sozinho
-      const auto = async () => { if (!document.hidden && !nuv.disabled && await window.Pasta.nuvemMudou()) rodar(false, true); };
+      // ao abrir, a cada 10 min e ao voltar para a aba: confere a nuvem, mostra a data de cada relatório
+      // e, se houver relatório novo, aplica sozinho. Erro (ex.: sessão expirada) aparece na tela.
+      const auto = async () => {
+        if (document.hidden || nuv.disabled) return;
+        ultimaConferencia = Date.now();
+        const e = await window.Pasta.estadoNuvem();
+        if (e.erro) {
+          if (e.semNuvem) return;   // endereço sem a nuvem ligada: segue só com a pasta, como antes
+          info.textContent = e.erro; info.classList.add('is-error'); return;
+        }
+        if (resumo) resumo(e.indice, e.status);
+        if (e.mudou) rodar(false, true);
+      };
       setTimeout(auto, 2500); setInterval(auto, 10 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultimaConferencia > 10 * 60 * 1000) auto(); });
     }
   })();
 

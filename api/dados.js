@@ -1,6 +1,7 @@
 // Leitura dos relatórios guardados (Vercel Blob privado). Só com sessão válida; a verificação é feita aqui, na própria rota.
 //   GET /api/dados            -> índice: { tipo: { nome, tamanho, mtime, enviadoEm } }
 //   GET /api/dados?tipo=grade -> o arquivo do relatório (corpo em streaming)
+//   GET /api/dados?status=1   -> situação do programa do computador: { execucao, reconhecidos, enviados, aguardando, erros }
 import { get } from '@vercel/blob';
 import { sessaoDe, json } from './_sessao.js';
 
@@ -9,7 +10,12 @@ const TIPOS = ['pedidos', 'grade', 'malha', 'custo', 'compras', 'tri', 'atlas', 
 export default {
   async fetch(req) {
     if (!(await sessaoDe(req))) return json({ erro: 'sem-sessao' }, 401);
-    const tipo = new URL(req.url).searchParams.get('tipo');
+    const busca = new URL(req.url).searchParams, tipo = busca.get('tipo');
+    if (busca.has('status')) {   // situação do programa do computador: último contato, o que reconheceu e erros
+      const r = await get('relatorios/_status.json', { access: 'private' });
+      if (!r || r.statusCode !== 200) return json({});
+      return new Response(r.stream, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' } });
+    }
     if (!tipo) {
       const r = await get('relatorios/_indice.json', { access: 'private' });
       if (!r || r.statusCode !== 200) return json({});

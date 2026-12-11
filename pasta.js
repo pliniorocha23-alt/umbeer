@@ -108,33 +108,109 @@
 
   // ----- nuvem: relatórios enviados pelo programa do computador (tools/sincronizar.js) e guardados na Vercel -----
   const CHAVE_NUVEM = 'umbeer_nuvem_enviado';   // "enviadoEm" de cada relatório já aplicado neste navegador
-  const aplicados = () => { try { return JSON.parse(localStorage.getItem(CHAVE_NUVEM) || '{}'); } catch (e) { return {}; } };
+  const CHAVE_FALHOU = 'umbeer_nuvem_falhou';   // "enviadoEm" do relatório que falhou: o mesmo arquivo não é tentado de novo sozinho
+  const lerLS = k => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } };
+  const gravarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const aplicados = () => lerLS(CHAVE_NUVEM);
+  class ErroNuvem extends Error { constructor(msg, semNuvem) { super(msg); this.semNuvem = !!semNuvem; } }
   async function indiceNuvem() {
-    const r = await fetch('/api/dados', { credentials: 'same-origin', cache: 'no-store' });
-    if (r.status === 401) throw new Error('Sessão expirada. Entre de novo.');
-    if (!r.ok) throw new Error('A nuvem de relatórios ainda não está ligada neste endereço.');
-    return r.json();
+    let r;
+    try { r = await fetch('/api/dados', { credentials: 'same-origin', cache: 'no-store' }); }
+    catch (e) { throw new ErroNuvem('Sem internet: os relatórios na tela são os da última atualização.'); }
+    // 401 sem login ligado (ex.: endereço de teste da Vercel) não é sessão vencida: só não há nuvem aqui
+    if (r.status === 401) throw new ErroNuvem('Sua sessão expirou: entre de novo para receber os relatórios novos.', !root.UmbeerAuth);
+    if (r.status === 404) throw new ErroNuvem('A nuvem de relatórios ainda não está ligada neste endereço.', true);
+    if (!r.ok) throw new ErroNuvem('A nuvem de relatórios não respondeu agora. Tente de novo em alguns minutos.');
+    const ind = await r.json();
+    Object.keys(ind).forEach(t => { if (!NOMES[t]) delete ind[t]; });   // ignora o que o portal não conhece
+    return ind;
   }
-  // Há relatório novo? (só consulta o índice; não baixa nada)
-  async function nuvemMudou() {
-    try { const ind = await indiceNuvem(), ap = aplicados(); return Object.keys(ind).some(t => ind[t].enviadoEm !== ap[t]); } catch (e) { return false; }
+  // Situação do programa do computador (último contato, erros). Sem o arquivo (programa antigo), devolve null.
+  async function statusNuvem() {
+    try {
+      const r = await fetch('/api/dados?status=1', { credentials: 'same-origin', cache: 'no-store' });
+      if (!r.ok) return null;
+      const s = await r.json();
+      return s && s.execucao ? s : null;
+    } catch (e) { return null; }
   }
-  // Mesmo formato de ler(): { pasta, escolhidos, ignorados, total } + iguais (já aplicados) e atualizadoEm.
+  // Confere a nuvem sem baixar relatórios: índice, situação do programa e se há algo novo para aplicar.
+  async function estadoNuvem() {
+    try {
+      const [indice, status] = await Promise.all([indiceNuvem(), statusNuvem()]);
+      const ap = aplicados(), fa = lerLS(CHAVE_FALHOU);
+      const mudou = Object.keys(indice).some(t => indice[t].enviadoEm !== ap[t] && indice[t].enviadoEm !== fa[t]);
+      return { indice, status, mudou };
+    } catch (e) { return { erro: e.message, semNuvem: !!e.semNuvem }; }
+  }
+  async function nuvemMudou() { const e = await estadoNuvem(); return !!e.mudou; }
+  // Mesmo formato de ler(): { pasta, escolhidos, ignorados, total } + iguais (já aplicados), falhas (não baixou),
+  // atualizadoEm, indice e status. Um relatório que não baixa não impede os outros.
   async function lerNuvem(forcar) {
-    const ind = await indiceNuvem(), ap = aplicados(), escolhidos = {}, iguais = [];
+    const [ind, status] = await Promise.all([indiceNuvem(), statusNuvem()]);
+    const ap = aplicados(), escolhidos = {}, iguais = [], falhas = [];
     const tipos = Object.keys(ind);
     if (!tipos.length) throw new Error('Ainda não há relatórios na nuvem. Rode o programa de envio no computador.');
     for (const t of tipos) {
       if (!forcar && ap[t] === ind[t].enviadoEm) { iguais.push(t); continue; }
-      const r = await fetch('/api/dados?tipo=' + encodeURIComponent(t), { credentials: 'same-origin', cache: 'no-store' });
-      if (!r.ok) throw new Error('Falha ao baixar o relatório ' + (NOMES[t] || t) + '.');
-      const buf = await r.arrayBuffer();
-      escolhidos[t] = { file: new File([buf], ind[t].nome, { lastModified: ind[t].mtime }), caminho: ind[t].nome, enviadoEm: ind[t].enviadoEm };
+      try {
+        const r = await fetch('/api/dados?tipo=' + encodeURIComponent(t), { credentials: 'same-origin', cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const buf = await r.arrayBuffer();
+        escolhidos[t] = { file: new File([buf], ind[t].nome, { lastModified: ind[t].mtime }), caminho: ind[t].nome, enviadoEm: ind[t].enviadoEm };
+      } catch (e) { falhas.push(`${NOMES[t] || t}: não foi possível baixar da nuvem (${e.message})`); }
     }
     const ult = Math.max(...tipos.map(t => Date.parse(ind[t].enviadoEm) || 0));
-    return { pasta: 'nuvem', escolhidos, ignorados: [], total: tipos.length, iguais, atualizadoEm: ult };
+    return { pasta: 'nuvem', escolhidos, ignorados: [], total: tipos.length, iguais, falhas, atualizadoEm: ult, indice: ind, status };
   }
-  const marcarNuvem = r => { const ap = aplicados(); Object.keys(r.escolhidos).forEach(t => { if (r.escolhidos[t].enviadoEm) ap[t] = r.escolhidos[t].enviadoEm; }); try { localStorage.setItem(CHAVE_NUVEM, JSON.stringify(ap)); } catch (e) {} };
+  // Marca como aplicados só os tipos que entraram; os que falharam ficam guardados para não repetir o mesmo erro a cada 10 min.
+  const marcarNuvem = (r, ok) => {
+    const ap = aplicados(), fa = lerLS(CHAVE_FALHOU);
+    Object.keys(r.escolhidos).forEach(t => {
+      const env = r.escolhidos[t].enviadoEm; if (!env) return;
+      if (!ok || ok.includes(t)) { ap[t] = env; delete fa[t]; } else fa[t] = env;
+    });
+    gravarLS(CHAVE_NUVEM, ap); gravarLS(CHAVE_FALHOU, fa);
+  };
 
-  root.Pasta = { ler, suportado, NOMES, classificar, lerNuvem, nuvemMudou, marcarNuvem };
+  // ----- quadro "relatórios na nuvem": data de cada relatório, o que falta, o que está antigo e o último contato do programa -----
+  // Horas até um relatório ser considerado antigo (ajuste à rotina de cada um).
+  const VALIDADE_H = { pedidos: 30, atlas: 30, corte: 30, malha: 30, inv: 30, ponto: 54, grade: 24 * 8, tri: 24 * 35, custo: 24 * 35, compras: 24 * 35 };
+  const PROGRAMA_PARADO_H = 2;   // o programa roda a cada 30 min; sem contato por 2 h, algo parou (computador desligado, sem internet…)
+  const dataCurta = ms => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function resumoNuvem(ancora) {
+    if (!ancora) return null;
+    const caixa = document.createElement('div');
+    caixa.className = 'nuvem-resumo'; caixa.hidden = true; caixa.setAttribute('aria-live', 'polite');
+    ancora.insertAdjacentElement('afterend', caixa);
+    return (indice, status, extra) => {
+      if (!indice) return;
+      const agora = Date.now(), fa = lerLS(CHAVE_FALHOU), linhas = [];
+      if (status) {
+        const h = (agora - Date.parse(status.execucao)) / 3.6e6;
+        const parado = h > PROGRAMA_PARADO_H, comErro = (status.erros || []).length > 0;
+        linhas.push(`<li class="${parado || comErro ? 'is-alerta' : ''}"><b>Programa do computador</b>: último contato ${dataCurta(Date.parse(status.execucao))}` +
+          (parado ? ' · parado há mais de ' + Math.floor(h) + ' h (computador desligado ou sem internet?)' : '') +
+          (comErro ? ' · erro: ' + esc(status.erros.join('; ')) : '') + '</li>');
+      }
+      const faltam = [];
+      Object.keys(NOMES).forEach(t => {
+        const it = indice[t];
+        if (!it) { faltam.push(NOMES[t]); return; }
+        const h = (agora - it.mtime) / 3.6e6, antigo = VALIDADE_H[t] && h > VALIDADE_H[t], falhou = fa[t] === it.enviadoEm;
+        linhas.push(`<li class="${falhou ? 'is-erro' : antigo ? 'is-alerta' : ''}" title="${esc(it.nome)}"><b>${NOMES[t]}</b>: relatório de ${dataCurta(it.mtime)}` +
+          (falhou ? ' · não entrou (formato?), clique em Atualizar da nuvem depois de corrigir' : antigo ? ' · antigo' : '') + '</li>');
+      });
+      if (faltam.length) linhas.push(`<li class="is-alerta"><b>Não estão na nuvem</b>: ${faltam.join(', ')}</li>`);
+      const erros = (extra && extra.erros) || [];
+      caixa.innerHTML = '<p>Relatórios na nuvem</p><ul>' + linhas.join('') + '</ul>' +
+        (erros.length ? '<p class="is-error">' + erros.map(esc).join('<br>') + '</p>' : '');
+      caixa.hidden = false;
+    };
+  }
+  css.textContent += '.nuvem-resumo{flex-basis:100%;font-size:12px;color:#6b6259}.nuvem-resumo p{margin:4px 0}.nuvem-resumo ul{margin:0;padding-left:18px;columns:2;column-gap:24px}' +
+    '.nuvem-resumo li{break-inside:avoid}.nuvem-resumo li.is-alerta{color:#8a5a00}.nuvem-resumo li.is-erro,.nuvem-resumo .is-error{color:#b3261e}@media(max-width:640px){.nuvem-resumo ul{columns:1}}';
+
+  root.Pasta = { ler, suportado, NOMES, classificar, lerNuvem, nuvemMudou, estadoNuvem, marcarNuvem, resumoNuvem };
 })(window);

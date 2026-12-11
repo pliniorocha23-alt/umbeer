@@ -54,17 +54,34 @@ function* varrer(dir, nivel = 0) {
   }
 }
 
+// Arquivo mexido há menos que isto pode estar sendo gravado (exportação do sistema ou OneDrive baixando): espera a próxima rodada.
+const ESPERA_MS = 2 * 60 * 1000;
+const status = { execucao: new Date().toISOString(), versao: 2, reconhecidos: {}, enviados: [], aguardando: [], erros: [] };
+// Grava a situação desta rodada (o portal mostra o "último contato" e os erros). Nunca derruba o programa.
+async function gravarStatus() {
+  if (TESTE) return;
+  try {
+    const { put } = require('@vercel/blob');
+    await put('relatorios/_status.json', JSON.stringify(status), { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json' });
+  } catch (e) { console.error('Não consegui gravar a situação na nuvem:', e.message); }
+}
+
 (async () => {
-  const escolhidos = {};
+  const escolhidos = {}, recentes = {};
   for (const arq of varrer(pasta)) {
     if (!/\.(csv|txt|xlsx|xlsm)$/i.test(arq)) continue;
-    const st = fs.statSync(arq), tipo = await tipoDe(arq);
+    const st = fs.statSync(arq);
+    if (Date.now() - st.mtimeMs < ESPERA_MS) { recentes[path.basename(arq)] = true; continue; }
+    const tipo = await tipoDe(arq);
     if (!tipo) continue;
     if (!escolhidos[tipo] || st.mtimeMs > escolhidos[tipo].mtime) escolhidos[tipo] = { arq, nome: path.basename(arq), tamanho: st.size, mtime: Math.round(st.mtimeMs) };
   }
+  status.aguardando = Object.keys(recentes);
+  if (status.aguardando.length) console.log(`… aguardando terminar de gravar: ${status.aguardando.join(', ')}`);
   const tipos = Object.keys(escolhidos);
+  tipos.forEach(t => { status.reconhecidos[t] = escolhidos[t].nome; });
   console.log(`${new Date().toLocaleString('pt-BR')} · reconhecidos: ${tipos.length ? tipos.map(t => `${t} (${escolhidos[t].nome})`).join(', ') : 'nenhum'}`);
-  if (!tipos.length) process.exit(0);
+  if (!tipos.length) { await gravarStatus(); process.exit(0); }
 
   const { put, get, del } = TESTE ? {} : require('@vercel/blob');
   let indice = {};
@@ -76,15 +93,26 @@ function* varrer(dir, nivel = 0) {
   for (const t of tipos) {
     const e = escolhidos[t], atual = indice[t];
     if (atual && atual.nome === e.nome && atual.tamanho === e.tamanho && atual.mtime === e.mtime) { console.log(`= ${t}: sem mudança`); continue; }
+    if (atual && atual.mtime > e.mtime) { console.log(`= ${t}: a nuvem já tem um relatório mais novo (${atual.nome})`); continue; }   // nunca troca por um mais velho
     if (TESTE) { console.log(`> ${t}: enviaria ${e.nome} (${(e.tamanho / 1048576).toFixed(2)} MB)`); continue; }
-    const ext = path.extname(e.arq).slice(1).toLowerCase(), arquivo = 'dados.' + ext;
-    const mime = { csv: 'text/csv', txt: 'text/plain', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12' }[ext];
-    await put(`relatorios/${t}/${arquivo}`, fs.readFileSync(e.arq), { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: mime, multipart: e.tamanho > 8 * 1048576 });
-    if (atual && atual.arquivo !== arquivo) await del(`relatorios/${t}/${atual.arquivo}`).catch(() => {});
-    indice[t] = { arquivo, nome: e.nome, tamanho: e.tamanho, mtime: e.mtime, enviadoEm: new Date().toISOString() };
-    // grava o índice a cada relatório: se cair no meio, o que já subiu fica valendo
-    await put('relatorios/_indice.json', JSON.stringify(indice), { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json' });
-    console.log(`↑ ${t}: ${e.nome} enviado`); enviados++;
+    // um relatório com erro não impede os outros
+    try {
+      const ext = path.extname(e.arq).slice(1).toLowerCase(), arquivo = 'dados.' + ext;
+      const mime = { csv: 'text/csv', txt: 'text/plain', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12' }[ext];
+      const corpo = fs.readFileSync(e.arq);
+      if (corpo.length !== e.tamanho) throw new Error('o arquivo mudou durante a leitura; vai na próxima rodada');
+      await put(`relatorios/${t}/${arquivo}`, corpo, { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: mime, multipart: e.tamanho > 8 * 1048576 });
+      if (atual && atual.arquivo !== arquivo) await del(`relatorios/${t}/${atual.arquivo}`).catch(() => {});
+      indice[t] = { arquivo, nome: e.nome, tamanho: e.tamanho, mtime: e.mtime, enviadoEm: new Date().toISOString() };
+      // grava o índice a cada relatório: se cair no meio, o que já subiu fica valendo
+      await put('relatorios/_indice.json', JSON.stringify(indice), { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json' });
+      console.log(`↑ ${t}: ${e.nome} enviado`); enviados++; status.enviados.push(t);
+    } catch (err) {
+      console.error(`! ${t}: ${e.nome} não foi enviado - ${err.message}`);
+      status.erros.push(`${t}: ${err.message}`);
+    }
   }
-  console.log(TESTE ? 'Teste concluído (nada foi enviado).' : `Concluído: ${enviados} enviado(s).`);
-})().catch(e => { console.error('Falhou:', e.message); process.exit(1); });
+  await gravarStatus();
+  console.log(TESTE ? 'Teste concluído (nada foi enviado).' : `Concluído: ${enviados} enviado(s)${status.erros.length ? `, ${status.erros.length} com erro` : ''}.`);
+  if (status.erros.length) process.exitCode = 1;
+})().catch(async e => { console.error('Falhou:', e.message); status.erros.push(e.message); await gravarStatus(); process.exit(1); });

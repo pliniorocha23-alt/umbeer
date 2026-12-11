@@ -560,14 +560,16 @@
 
   function carregar(file) {
     $('bhStatus').textContent = 'Lendo o arquivo…';
-    Util.lerTexto(file).then(txt => {
+    // devolve true/false: a leitura da nuvem só dá o cartão como aplicado se ele entrou
+    return Util.lerTexto(file).then(txt => {
       const linhas = lerCartao(txt);
       dados = { lidoEm: new Date().toISOString(), arquivo: file.name, linhas };
       const ok = Util.salvar(KEY, dados);
       $('bhStatus').textContent = ok ? '' : 'Arquivo lido, mas o espaço do navegador está cheio: os dados valem só até fechar a página.';
       est.area = ''; est.situacao = ''; est.busca = ''; $('bhBusca').value = '';
       renderTudo();
-    }).catch(err => { $('bhStatus').textContent = err.message || 'Não foi possível ler o arquivo.'; });
+      return true;
+    }).catch(err => { $('bhStatus').textContent = err.message || 'Não foi possível ler o arquivo.'; return false; });
   }
 
   $('bhArquivo').addEventListener('change', e => { if (e.target.files[0]) carregar(e.target.files[0]); e.target.value = ''; });
