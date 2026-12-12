@@ -25,6 +25,10 @@ Depois, um novo deploy (ou "Redeploy") para valer.
 - O programa espera 2 min depois da última alteração de um arquivo antes de enviar (evita mandar arquivo pela metade) e nunca troca um relatório da nuvem por um mais velho.
 - Os relatórios não ficam guardados no cache do aparelho (o service worker não guarda nada de `/api/`).
 
+## Banco de Horas pela nuvem
+- O programa do computador tira as colunas de CPF, PIS, CTPS, CNPJ e salário do cartão de ponto antes de enviar (`limparPonto` em `tools/sincronizar.js`). Para valer, atualize o `tools/sincronizar.js` no computador que roda o envio.
+- `bh-nuvem.js`: ao abrir o Banco de Horas sem dados no aparelho (ex.: celular), a página busca o cartão de ponto da nuvem sozinha; o botão **Buscar da nuvem** faz o mesmo a qualquer hora. Se o ponto não estiver na nuvem, a página avisa.
+
 ## Limites
 - O computador precisa estar ligado e com a pasta sincronizada; desligado, o site mostra o último envio.
 - Vale o relatório mais recente de cada tipo. Os dados do site continuam sendo processados no navegador de cada pessoa (nada é calculado no servidor).
