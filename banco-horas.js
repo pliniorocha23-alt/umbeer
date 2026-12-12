@@ -289,7 +289,8 @@
 
   function insights(a) {
     const { tot, cf } = a; const L = [];
-    const nTop = Math.min(10, a.negOrd.length);
+    // concentração só faz sentido com 5+ negativos; o grupo do topo é no máximo metade deles (senão dá 100% óbvio)
+    const nTop = Math.min(10, Math.floor(a.negOrd.length / 2));
     const topSoma = a.negOrd.slice(0, nTop).reduce((s, c) => s + c.saldo, 0);
     // o título e o texto seguem os números: só é "estruturalmente negativo" se o saldo líquido for negativo ou metade do time dever horas
     const negEstr = a.liquido < 0 || a.neg.length * 2 >= a.cb.length;
@@ -301,26 +302,33 @@
       `${a.neg.length} de ${a.cb.length} colaboradores (${pct(a.neg.length, a.cb.length)}) estão com saldo negativo, somando <b>${horas(a.somaNeg)}</b>, contra ${horas(a.somaPos)} a favor de quem está positivo. ${txtPer}`]
       : ['info', 'Saldo do time',
       `Saldo líquido positivo: ${a.pos.length} de ${a.cb.length} colaboradores com horas a favor (${horas(a.somaPos)}) e ${a.neg.length} com saldo negativo (${horas(a.somaNeg)}). ${txtPer}`]);
-    if (a.negOrd.length) L.push(['alta', 'Poucos casos concentram o rombo',
-      `Os ${nTop} maiores saldos negativos respondem por ${pct(topSoma, a.somaNeg)} do total negativo. ${a.cb.filter(c => c.saldo <= -100 * 60).length} colaboradores estão abaixo de -100 h e ${a.cb.filter(c => c.saldo <= -300 * 60).length} abaixo de -300 h, o que não se recupera com compensação normal; vale checar se é saldo herdado, erro de cadastro ou falta lançada no banco.`]);
-    if (tot.folgas) L.push(['alta', 'Folgas concedidas sem saldo',
+    const abaixo100 = a.cb.filter(c => c.saldo <= -100 * 60).length, abaixo300 = a.cb.filter(c => c.saldo <= -300 * 60).length;
+    const txtFundo = abaixo100 ? `${abaixo100} ${abaixo100 > 1 ? 'colaboradores estão' : 'colaborador está'} abaixo de -100 h${abaixo300 ? `, ${abaixo300} abaixo de -300 h` : ''}, o que não se recupera com compensação normal; vale checar se é saldo herdado, erro de cadastro ou falta lançada no banco.` : '';
+    const partTop = a.somaNeg ? topSoma / a.somaNeg : 0;
+    if (a.negOrd.length >= 5) L.push(partTop >= 0.6 ? ['alta', 'Poucos casos concentram o rombo',
+      `Os ${nTop} maiores saldos negativos (de ${a.negOrd.length}) respondem por ${pct(topSoma, a.somaNeg)} do total negativo. ${txtFundo}`]
+      : ['media', 'Negativo espalhado pelo time',
+      `Os ${nTop} maiores saldos negativos (de ${a.negOrd.length}) respondem só por ${pct(topSoma, a.somaNeg)} do total negativo: não são casos isolados, o débito vem de muita gente. ${txtFundo}`]);
+    else if (abaixo100) L.push(['alta', 'Saldo negativo muito alto', txtFundo]);
+    if (tot.folgasSemSaldo) L.push(['alta', 'Folgas concedidas sem saldo',
       `${tot.folgasSemSaldo} de ${tot.folgas} folgas pelo banco (${pct(tot.folgasSemSaldo, tot.folgas)}) saíram com o saldo já zerado ou negativo, em ${tot.folgasSemSaldoColab.size} colaboradores. Na prática, é adiantamento de folga: confirme se há acordo escrito e prazo para o colaborador repor as horas.`]);
     if (tot.faltas || tot.faltasMassa) L.push(['alta', 'Faltas debitadas do banco de horas',
       `${tot.faltas} faltas injustificadas viraram débito de ${horas(tot.faltasMin)} no banco` +
       (tot.faltasMassa ? `, fora ${tot.faltasMassa} faltas lançadas em lote (${a.diasMassa.map(dataBr).join(', ')}), que somam ${horas(tot.faltasMassaMin)} e parecem pendentes de justificativa (ponte/folga). ` : '. ') +
       `Falta injustificada normalmente é desconto em folha com reflexo no DSR, e não compensação por banco; vale validar o critério com o jurídico/contabilidade antes do fechamento.`]);
     if (cf.dia10) L.push(['alta', 'Jornada acima de 10 h',
-      `${int0.format(cf.dia10)} dias (${pct(cf.dia10, cf.diasTrab)} dos trabalhados) passaram de 10 h, sendo ${int0.format(cf.dia12)} acima de 12 h. Só ${pct(cf.dia10Sab, cf.dia10)} foram em sábados: o excesso é rotina nos dias úteis, com saída bem depois do horário previsto. O limite diário da CLT é 8 h + 2 h extras.`]);
+      `${int0.format(cf.dia10)} dias (${pct(cf.dia10, cf.diasTrab)} dos trabalhados) passaram de 10 h, sendo ${int0.format(cf.dia12)} acima de 12 h. ${cf.dia10Sab * 2 < cf.dia10 ? `Só ${pct(cf.dia10Sab, cf.dia10)} foram em sábados: o excesso é rotina nos dias úteis.` : `${pct(cf.dia10Sab, cf.dia10)} foram em sábados.`} O limite diário da CLT é 8 h + 2 h extras.`]);
     if (cf.semInt || cf.intCurto) L.push(['media', 'Intervalo de almoço',
-      `${cf.semInt} jornadas acima de 6 h não têm marcação de intervalo (só entrada e saída) e ${cf.intCurto} têm intervalo menor que 1 h. Sem o desconto do intervalo o banco pode estar creditando horas a mais e a empresa fica exposta à indenização do intervalo suprimido (CLT art. 71, §4º).`]);
+      `${[cf.semInt ? `${cf.semInt} ${cf.semInt > 1 ? 'jornadas' : 'jornada'} acima de 6 h sem marcação de intervalo (só entrada e saída)` : '', cf.intCurto ? `${cf.intCurto} ${cf.semInt ? '' : cf.intCurto > 1 ? 'jornadas ' : 'jornada '}com intervalo menor que 1 h` : ''].filter(Boolean).join(' e ')}. Sem o desconto do intervalo o banco pode estar creditando horas a mais e a empresa fica exposta à indenização do intervalo suprimido (CLT art. 71, §4º).`]);
     if (cf.ij) L.push(['media', 'Descanso entre jornadas',
       `${cf.ij} situações (${pct(cf.ij, cf.ijPares)} dos pares de dias seguidos) com menos de 11 h entre a saída e a próxima entrada, em ${cf.ijColab} colaboradores (CLT art. 66).`]);
     if (cf.seq.length) L.push(['media', 'Sete dias ou mais sem folga',
-      `${cf.seq.length} colaboradores trabalharam ${LIM.seqDias} dias seguidos ou mais: ${cf.seq.sort((x, y) => y.seq - x.seq).slice(0, 4).map(c => esc(c.nome) + ' (' + c.seq + ')').join(', ')}. Isso afeta o descanso semanal remunerado.`]);
-    if (cf.marcas) L.push(['info', 'Marcações fora do relógio',
-      `${pct(cf.manual, cf.marcas)} das marcações são manuais ou incluídas (M/I), em ${cf.manualColab} colaboradores com mais da metade nessa condição. Os cargos com mais marcações assim são ${cf.cargoManual.map(esc).join(' e ')}; em quem trabalha em campo isso pode ser esperado, nos demais vale auditar, porque marcação manual é a primeira a ser questionada numa fiscalização ou ação trabalhista.`]);
+      `${cf.seq.length} ${cf.seq.length > 1 ? 'colaboradores trabalharam' : 'colaborador trabalhou'} ${LIM.seqDias} dias seguidos ou mais: ${cf.seq.sort((x, y) => y.seq - x.seq).slice(0, 4).map(c => esc(c.nome) + ' (' + c.seq + ')').join(', ')}${cf.seq.length > 4 ? ` e mais ${cf.seq.length - 4}` : ''}. Isso afeta o descanso semanal remunerado.`]);
+    const cargosManual = cf.cargoManual.filter(Boolean), cargosImpar = cf.cargoImpar.filter(Boolean);   // cargo vazio no ponto não entra no texto
+    if (cf.manual) L.push(['info', 'Marcações fora do relógio',
+      `${pct(cf.manual, cf.marcas)} das marcações são manuais ou incluídas (M/I)${cf.manualColab ? `; ${cf.manualColab} ${cf.manualColab > 1 ? 'colaboradores têm' : 'colaborador tem'} mais da metade nessa condição` : ''}. ${cargosManual.length ? `${cargosManual.length > 1 ? 'Os cargos com mais marcações assim são' : 'O cargo com mais marcações assim é'} ${cargosManual.map(esc).join(' e ')}; em` : 'Em'} quem trabalha em campo isso pode ser esperado, nos demais vale auditar, porque marcação manual é a primeira a ser questionada numa fiscalização ou ação trabalhista.`]);
     if (cf.impar) L.push(['info', 'Marcações incompletas',
-      `${cf.impar} dias com número ímpar de marcações (falta uma batida), concentradas em ${cf.cargoImpar.map(esc).join(' e ')}. O sistema não consegue fechar a jornada desses dias.`]);
+      `${cf.impar} ${cf.impar > 1 ? 'dias' : 'dia'} com número ímpar de marcações (falta uma batida)${cargosImpar.length ? `, principalmente em ${cargosImpar.map(esc).join(' e ')}` : ''}. O sistema não consegue fechar a jornada desses dias.`]);
     if (a.semSaldo.length) L.push(['info', 'Fora do banco de horas',
       `${a.semSaldo.length} colaborador(es) sem saldo no relatório: ${a.semSaldo.map(c => esc(c.nome)).join(', ')}. Confirme se estão em escala própria (ex.: 12x36) ou se faltou configurar o banco.`]);
     return L;

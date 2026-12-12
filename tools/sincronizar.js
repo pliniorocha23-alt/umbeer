@@ -31,6 +31,30 @@ function carregarXlsx() {
 }
 const textoCsv = buf => { const u = buf.toString('utf8'); return u.includes('\ufffd') ? buf.toString('latin1') : u; };
 
+// Cartão de ponto: tira CPF, PIS, CTPS, CNPJ e salário antes de enviar (regra da área Gente: esses dados não saem do computador).
+// O portal não usa essas colunas; ele lê nome, cargo, área, admissão e as marcações do dia.
+const SENSIVEIS = new Set(['cpf', 'pis', 'pasep', 'nis', 'ctps', 'cnpj', 'salario', 'rg']);
+const sensivel = h => String(h).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).some(w => SENSIVEIS.has(w));
+function dividirCsv(linha, sep) {   // campos de uma linha, respeitando aspas
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < linha.length; i++) {
+    const ch = linha[i];
+    if (q) { if (ch === '"') { if (linha[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true; else if (ch === sep) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur); return out;
+}
+const juntarCsv = (campos, sep) => campos.map(c => /["\r\n]/.test(c) || c.includes(sep) ? '"' + c.replace(/"/g, '""') + '"' : c).join(sep);
+function limparPonto(buf) {
+  const txt = textoCsv(buf).replace(/^\ufeff/, ''), linhas = txt.split(/\r?\n/);
+  const i0 = linhas.findIndex(l => l.trim()); if (i0 < 0) return { corpo: buf, tiradas: [] };
+  const sep = [';', '\t', ','].map(s => [s, linhas[i0].split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const cab = dividirCsv(linhas[i0], sep), manter = cab.map(h => !sensivel(h)), tiradas = cab.filter((h, i) => !manter[i]);
+  if (!tiradas.length) return { corpo: buf, tiradas };
+  const novas = linhas.map((l, i) => i < i0 || !l.trim() ? l : juntarCsv(dividirCsv(l, sep).filter((c, j) => manter[j] !== false), sep));
+  return { corpo: Buffer.from(novas.join('\r\n'), 'utf8'), tiradas };
+}
+
 async function tipoDe(arq) {
   const ext = path.extname(arq).slice(1).toLowerCase();
   try {
@@ -101,7 +125,12 @@ async function gravarStatus() {
       const mime = { csv: 'text/csv', txt: 'text/plain', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12' }[ext];
       const corpo = fs.readFileSync(e.arq);
       if (corpo.length !== e.tamanho) throw new Error('o arquivo mudou durante a leitura; vai na próxima rodada');
-      await put(`relatorios/${t}/${arquivo}`, corpo, { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: mime, multipart: e.tamanho > 8 * 1048576 });
+      let envio = corpo;
+      if (t === 'ponto' && (ext === 'csv' || ext === 'txt')) {
+        const l = limparPonto(corpo); envio = l.corpo;
+        if (l.tiradas.length) console.log(`  ponto: colunas retiradas antes do envio: ${l.tiradas.join(', ')}`);
+      }
+      await put(`relatorios/${t}/${arquivo}`, envio, { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: mime, multipart: envio.length > 8 * 1048576 });
       if (atual && atual.arquivo !== arquivo) await del(`relatorios/${t}/${atual.arquivo}`).catch(() => {});
       indice[t] = { arquivo, nome: e.nome, tamanho: e.tamanho, mtime: e.mtime, enviadoEm: new Date().toISOString() };
       // grava o índice a cada relatório: se cair no meio, o que já subiu fica valendo
