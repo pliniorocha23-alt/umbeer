@@ -15,10 +15,18 @@
   const info = document.createElement('p');
   info.className = 'data-info'; info.id = 'bhNuvemInfo'; info.setAttribute('aria-live', 'polite'); info.hidden = true;
   $('bhInfo').after(info);
+  // sem dados no aparelho, o aviso da nuvem aparece também dentro do quadro vazio, em destaque
+  const avisoVazio = document.createElement('span');
+  avisoVazio.id = 'bhNuvemVazio'; avisoVazio.hidden = true;
+  avisoVazio.style.cssText = 'margin-top:8px;padding:8px 12px;border:1px solid #d8b46a;border-radius:8px;background:#f7ecd5;color:#5a3d17;font-weight:500';
+  $('bhVazio').appendChild(avisoVazio);
 
   const vazio = () => !$('bhVazio').hidden;
   const quando = ms => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const aviso = (txt, erro) => { info.hidden = !txt; info.textContent = txt || ''; info.classList.toggle('is-error', !!erro); };
+  const aviso = (txt, erro) => {
+    info.hidden = !txt || (erro && vazio()); info.textContent = txt || ''; info.classList.toggle('is-error', !!erro);
+    avisoVazio.hidden = !(txt && erro); avisoVazio.textContent = txt || '';
+  };
   let ocupado = false;
 
   // estado da nuvem para o ponto: { semNuvem } | { erro } | { ponto } (ponto = item do índice ou undefined)
@@ -38,7 +46,7 @@
       btn.hidden = false;
       if (e.erro) { aviso(e.erro, true); return; }
       const p = e.ponto;
-      if (!p) { aviso('O cartão de ponto ainda não está na nuvem: salve o relatorio_cartaoponto.csv na pasta que o programa do computador envia.', true); return; }
+      if (!p) { aviso('O cartão de ponto ainda não está na nuvem. Envie o relatorio_cartaoponto.csv uma vez no portal do computador (ou deixe-o na pasta do programa de envio): depois ele abre aqui sozinho.', true); return; }
       const r = await fetch('/api/dados?tipo=ponto', { credentials: 'same-origin', cache: 'no-store' });
       if (!r.ok) throw new Error('não foi possível baixar o cartão de ponto (HTTP ' + r.status + ').');
       const buf = await r.arrayBuffer();
@@ -64,5 +72,49 @@
   // espera a conferência automática do app.js (2,5 s), que pode aplicar o ponto antes
   setTimeout(aoAbrir, 4000);
 
-  window.BhNuvem = { buscar };
+  // Envio à mão (computador): depois de ler o arquivo, guarda uma cópia na nuvem, sem CPF, PIS, CTPS, CNPJ e salário,
+  // para o celular abrir sem reenviar. O arquivo é pego antes de banco-horas.js limpar o campo (captura no document).
+  const SENSIVEIS = new Set(['cpf', 'pis', 'pasep', 'nis', 'ctps', 'cnpj', 'salario', 'rg']);
+  const sensivel = h => String(h).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).some(w => SENSIVEIS.has(w));
+  function dividir(linha, sep) {
+    const out = []; let cur = '', q = false;
+    for (let i = 0; i < linha.length; i++) {
+      const ch = linha[i];
+      if (q) { if (ch === '"') { if (linha[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true; else if (ch === sep) { out.push(cur); cur = ''; } else cur += ch;
+    }
+    out.push(cur); return out;
+  }
+  const juntar = (cs, sep) => cs.map(c => /["\r\n]/.test(c) || c.includes(sep) ? '"' + c.replace(/"/g, '""') + '"' : c).join(sep);
+  function limpar(txt) {
+    const linhas = txt.replace(/^\ufeff/, '').split(/\r?\n/), i0 = linhas.findIndex(l => l.trim());
+    if (i0 < 0) return txt;
+    const sep = [';', '\t', ','].map(s => [s, linhas[i0].split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
+    const manter = dividir(linhas[i0], sep).map(h => !sensivel(h));
+    return linhas.map((l, i) => i < i0 || !l.trim() ? l : juntar(dividir(l, sep).filter((c, j) => manter[j] !== false), sep)).join('\r\n');
+  }
+  async function guardar(file) {
+    try {
+      const e = await estado();
+      if (e.semNuvem || e.erro) return;   // sem nuvem (ex.: artifact) ou sessão vencida: segue só neste navegador
+      if (e.ponto && e.ponto.mtime > file.lastModified) return;   // a nuvem já tem um ponto mais novo
+      const txt = await window.Util.lerTexto(file);
+      window.BancoHoras.ler(txt);   // só sobe o que é mesmo um cartão de ponto (lança erro se não for)
+      const r = await fetch('/api/dados?tipo=ponto', { method: 'POST', credentials: 'same-origin', body: limpar(txt),
+        headers: { 'Content-Type': 'text/csv; charset=utf-8', 'X-Nome': encodeURIComponent(file.name), 'X-Mtime': String(file.lastModified || Date.now()) } });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        aviso(r.status === 413 ? 'Arquivo lido neste aparelho, mas grande demais para guardar na nuvem.' : 'Arquivo lido neste aparelho, mas não foi possível guardar na nuvem (' + (res.erro || 'HTTP ' + r.status) + ').', true);
+        return;
+      }
+      if (window.Pasta.marcarNuvem) window.Pasta.marcarNuvem({ escolhidos: { ponto: { enviadoEm: res.ponto.enviadoEm } } }, ['ponto']);
+      btn.hidden = false;
+      aviso('Cartão de ponto guardado na nuvem (sem CPF, PIS e CTPS): o celular abre o mesmo arquivo sem reenviar.');
+    } catch (err) { /* arquivo que não é cartão de ponto: banco-horas.js já mostra o erro */ }
+  }
+  document.addEventListener('change', e => {
+    if (e.target && e.target.id === 'bhArquivo' && e.target.files[0]) guardar(e.target.files[0]);
+  }, true);
+
+  window.BhNuvem = { buscar, limpar };
 })();
