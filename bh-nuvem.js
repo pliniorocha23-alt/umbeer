@@ -33,7 +33,7 @@
   async function estado() {
     const e = await window.Pasta.estadoNuvem();
     if (e.erro) return e.semNuvem ? { semNuvem: true } : { erro: e.erro };
-    return { ponto: e.indice && e.indice.ponto };
+    return { ponto: e.indice && e.indice.ponto, status: e.status };
   }
 
   async function buscar() {
@@ -46,7 +46,14 @@
       btn.hidden = false;
       if (e.erro) { aviso(e.erro, true); return; }
       const p = e.ponto;
-      if (!p) { aviso('O cartão de ponto ainda não está na nuvem. Envie o relatorio_cartaoponto.csv uma vez no portal do computador (ou deixe-o na pasta do programa de envio): depois ele abre aqui sozinho.', true); return; }
+      if (!p) {
+        // o programa do computador lê a mesma pasta dos outros relatórios: diz quando olhou e que não achou o ponto lá
+        const s = e.status, olhou = s && Date.parse(s.execucao);
+        aviso((olhou ? 'O programa do computador conferiu a pasta dos relatórios em ' + quando(olhou) + ' e não achou o cartão de ponto. '
+          : 'O cartão de ponto ainda não está na nuvem. ') +
+          'Salve o relatorio_cartaoponto.csv na mesma pasta dos outros relatórios: ele sobe na próxima rodada do programa e abre aqui sozinho.', true);
+        return;
+      }
       const r = await fetch('/api/dados?tipo=ponto', { credentials: 'same-origin', cache: 'no-store' });
       if (!r.ok) throw new Error('não foi possível baixar o cartão de ponto (HTTP ' + r.status + ').');
       const buf = await r.arrayBuffer();
