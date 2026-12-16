@@ -15,7 +15,7 @@ export default {
       return json({ erro: 'credencial' }, 401);
     }
     const dias = corpo.manter ? 30 : 0, segundos = dias ? dias * 86400 : 12 * 3600;
-    const token = await criarToken({ email, nome: MASTER_NOME || 'Master', perfil: 'master' }, segundos);
+    const token = await criarToken({ email, nome: MASTER_NOME || 'Master', perfil: 'master', dur: segundos }, segundos);
     // sem "manter conectado": cookie de sessão (some ao fechar o navegador); a validade do token continua 12 h
     const cookie = cookieSessao(token, segundos).replace(/; Max-Age=\d+/, dias ? `; Max-Age=${segundos}` : '');
     return json({ ok: true }, 200, { 'Set-Cookie': cookie });

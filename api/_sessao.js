@@ -27,6 +27,20 @@ export const cookieDe = (req, nome = COOKIE) => {
 export const sessaoDe = req => lerToken(cookieDe(req));
 export const cookieSessao = (token, segundos) =>
   `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${segundos}`;
+// Sessão deslizante: com o portal em uso, a sessão é renovada quando já passou da metade da validade.
+// Assim quem deixa o portal aberto o dia todo não toma "sessão expirou"; quem fica 12 h (ou 30 dias) sem usar precisa entrar de novo.
+// Tokens antigos (sem "dur"): sobrando mais de 12 h, eram "manter conectado" (30 dias).
+export async function renovacao(s) {
+  if (!s || !s.exp) return null;
+  const agora = Math.floor(Date.now() / 1000), resta = s.exp - agora;
+  const dur = Number(s.dur) || (resta > 12 * 3600 ? 30 * 86400 : 12 * 3600);
+  if (resta > dur / 2) return null;
+  const manter = dur > 12 * 3600;
+  const { exp, ...dados } = s;
+  const token = await criarToken({ ...dados, dur }, dur);
+  const cookie = cookieSessao(token, dur);
+  return manter ? cookie : cookie.replace(/; Max-Age=\d+/, '');
+}
 export const cookieLimpo = `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 
 // Formato do hash: pbkdf2$<iterações>$<salt base64url>$<hash base64url>

@@ -112,13 +112,13 @@
   const lerLS = k => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } };
   const gravarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const aplicados = () => lerLS(CHAVE_NUVEM);
-  class ErroNuvem extends Error { constructor(msg, semNuvem) { super(msg); this.semNuvem = !!semNuvem; } }
+  class ErroNuvem extends Error { constructor(msg, semNuvem, sessao) { super(msg); this.semNuvem = !!semNuvem; this.sessao = !!sessao; } }
   async function indiceNuvem() {
     let r;
     try { r = await fetch('/api/dados', { credentials: 'same-origin', cache: 'no-store' }); }
     catch (e) { throw new ErroNuvem('Sem internet: os relatórios na tela são os da última atualização.'); }
     // 401 sem login ligado (ex.: endereço de teste da Vercel) não é sessão vencida: só não há nuvem aqui
-    if (r.status === 401) throw new ErroNuvem('Sua sessão expirou: entre de novo para receber os relatórios novos.', !root.UmbeerAuth);
+    if (r.status === 401) throw new ErroNuvem('Sua sessão expirou: entre de novo para receber os relatórios novos.', !root.UmbeerAuth, !!root.UmbeerAuth);
     if (r.status === 404) throw new ErroNuvem('A nuvem de relatórios ainda não está ligada neste endereço.', true);
     if (!r.ok) throw new ErroNuvem('A nuvem de relatórios não respondeu agora. Tente de novo em alguns minutos.');
     const ind = await r.json();
@@ -141,7 +141,7 @@
       const ap = aplicados(), fa = lerLS(CHAVE_FALHOU);
       const mudou = Object.keys(indice).some(t => indice[t].enviadoEm !== ap[t] && indice[t].enviadoEm !== fa[t]);
       return { indice, status, mudou };
-    } catch (e) { return { erro: e.message, semNuvem: !!e.semNuvem }; }
+    } catch (e) { return { erro: e.message, semNuvem: !!e.semNuvem, sessao: !!e.sessao }; }
   }
   async function nuvemMudou() { const e = await estadoNuvem(); return !!e.mudou; }
   // Mesmo formato de ler(): { pasta, escolhidos, ignorados, total } + iguais (já aplicados), falhas (não baixou),

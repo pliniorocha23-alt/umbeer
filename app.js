@@ -800,6 +800,13 @@
     const nuv = $('btnNuvem');
     const resumo = window.Pasta.resumoNuvem && window.Pasta.resumoNuvem(info);   // quadro com a data de cada relatório
     let ultimaConferencia = 0;
+    // erro na linha do painel; sessão vencida ganha o link para entrar de novo (os dados da tela ficam guardados neste navegador)
+    function erroInfo(msg, sessao) {
+      info.textContent = msg; info.classList.add('is-error');
+      if (!sessao) return;
+      const a = document.createElement('a'); a.href = 'login.html'; a.textContent = 'Entrar de novo'; a.style.marginLeft = '6px'; a.style.fontWeight = '600';
+      info.append(' ', a);
+    }
     async function rodar(trocar, daNuvem) {
       btn.disabled = troca.disabled = true; if (nuv) nuv.disabled = true;
       info.classList.remove('is-error');
@@ -838,8 +845,7 @@
           (faltam.length ? ` · não encontrados: ${faltam.join(', ')}` : '') +
           (r.ignorados.length ? ` · ${r.ignorados.length} arquivo(s) não reconhecido(s)` : '');
       } catch (err) {
-        info.textContent = err.message || 'Não foi possível ler a pasta.';
-        info.classList.add('is-error');
+        erroInfo(err.message || 'Não foi possível ler a pasta.', err.sessao);
       } finally { btn.disabled = troca.disabled = false; if (nuv) nuv.disabled = false; }
     }
     btn.addEventListener('click', () => rodar(false));
@@ -854,7 +860,7 @@
         const e = await window.Pasta.estadoNuvem();
         if (e.erro) {
           if (e.semNuvem) return;   // endereço sem a nuvem ligada: segue só com a pasta, como antes
-          info.textContent = e.erro; info.classList.add('is-error'); return;
+          erroInfo(e.erro, e.sessao); return;
         }
         if (resumo) resumo(e.indice, e.status);
         if (e.mudou) rodar(false, true);
